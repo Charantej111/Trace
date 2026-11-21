@@ -242,3 +242,29 @@ http://localhost:5173
 ## 📄 License
 
 MIT License — free for personal and commercial use.
+
+
+---
+
+## 🧭 Product Perspective
+
+### Problem
+Customer feedback is often distributed across app reviews, spreadsheets, JSON exports, and other sources. Product teams need a way to move from individual comments to defensible product opportunities and roadmap decisions.
+
+### Users
+- Product Managers.
+- Product Analysts.
+- Product Operations teams.
+- Customer experience teams.
+
+### My contribution
+I worked across the product, including product concept, UX, frontend implementation, technical architecture, AI workflows, data handling, validation, and iteration. My ownership varied by feature, so this README avoids presenting the entire system as a solo contribution when different parts may have involved broader collaboration.
+
+### Product decisions
+- Preserve a traceable connection between customer evidence and product opportunities.
+- Normalize feedback before analysis so different sources can be compared.
+- Make opportunity prioritization explainable rather than presenting an unexplained AI ranking.
+- Connect insights to roadmap decisions instead of stopping at sentiment or theme analysis.
+
+### Product learning
+Trace reinforced the importance of evidence in product prioritization. A useful feedback system should not only tell a team what customers are saying, but also make it easier to understand why an opportunity deserves attention and what evidence supports the decision.
