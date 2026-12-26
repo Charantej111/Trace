@@ -298,13 +298,34 @@ export interface ReviewSourceAdapter {
   ): AsyncIterable<RawReview>;
 }
 
+export interface AIProposedSolution {
+  headline: string;
+  rationale: string;
+  actionSteps: string[];
+  expectedImpact: string;
+  confidence: 'high' | 'medium' | 'low';
+}
+
 export interface PersistedAnalysisReport {
   projectId: string;
   provider: string;
   model: string;
   executiveSummary: string;
-  themes: { label: string; sentiment: string; summary: string; supportingReviewIds: string[] }[];
-  topComplaints: { label: string; summary: string; supportingReviewIds: string[] }[];
+  themes: {
+    label: string;
+    sentiment: string;
+    summary: string;
+    problemDetail?: string;
+    proposedSolution?: AIProposedSolution;
+    supportingReviewIds: string[];
+  }[];
+  topComplaints: {
+    label: string;
+    summary: string;
+    problemDetail?: string;
+    proposedSolution?: AIProposedSolution;
+    supportingReviewIds: string[];
+  }[];
   topPraises: { label: string; summary: string; supportingReviewIds: string[] }[];
   limitations: string[];
   stats?: {

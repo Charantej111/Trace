@@ -35,36 +35,32 @@ export function Header() {
     : activeAnalysisReport
     ? 'Report Ready'
     : activeReviews.length > 0
-    ? `${activeReviews.length} Records Ready`
-    : 'Ready to Research';
+    ? `${activeReviews.length} Records`
+    : 'Ready';
 
   return (
-    <header className="h-16 px-5 md:px-8 flex items-center justify-between shrink-0 text-xs select-none border-b border-white/50 dark:border-white/5">
+    <header className="h-14 px-6 md:px-10 border-b border-[var(--border-default)] bg-[var(--bg-canvas)] flex items-center justify-between shrink-0 text-xs select-none">
       <div className="flex items-center gap-2 min-w-0">
-        <Link to="/" className="font-bold text-[15px] text-slate-900 dark:text-white tracking-tight">
-          Trace
-        </Link>
-        <span className="text-slate-400/70">/</span>
-        {activeProject && pathname.startsWith('/project/') && (
+        {activeProject && pathname.startsWith('/project/') ? (
           <>
             <Link
               to="/project/overview"
-              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white truncate max-w-[160px] transition-colors"
+              className="text-[#8A867C] hover:text-[#171614] dark:hover:text-white truncate max-w-[180px]"
             >
               {activeProject.businessName}
             </Link>
-            <span className="text-slate-400/70">/</span>
+            <span className="text-[#C7C3B8] dark:text-[#3A3834]">/</span>
           </>
-        )}
-        <span className="font-medium text-slate-600 dark:text-slate-300 truncate">
+        ) : null}
+        <span className="font-semibold text-[#171614] dark:text-[#F2F0EC] truncate">
           {getPageLabel()}
         </span>
       </div>
 
       <div className="flex items-center gap-2.5">
         {statusText && (
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/70 dark:bg-white/10 border border-white/80 dark:border-white/12 backdrop-blur-md text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFEDE6] dark:bg-[#1E1D1A] border border-[#E2DFD6] dark:border-[#2D2B27] text-[11px] font-medium text-[#5C5952] dark:text-[#C8C4BA]">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
             {statusText}
           </span>
         )}
@@ -72,22 +68,22 @@ export function Header() {
         <button
           onClick={toggleTheme}
           title={mounted ? `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode` : 'Toggle theme'}
-          className="w-9 h-9 rounded-full bg-white/65 dark:bg-white/10 border border-white/80 dark:border-white/12 backdrop-blur-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/20 transition-all shadow-xs"
+          className="w-8 h-8 rounded-full border border-[#E2DFD6] dark:border-[#2D2B27] bg-white dark:bg-[#181816] flex items-center justify-center text-[#5C5952] dark:text-[#C8C4BA] hover:border-[#C7C3B8] transition-colors"
         >
           {mounted && theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-amber-300" />
+            <Sun className="w-3.5 h-3.5" />
           ) : (
-            <Moon className="w-4 h-4" />
+            <Moon className="w-3.5 h-3.5" />
           )}
         </button>
 
         {activeProject ? (
-          <Link to="/project/exports" className="apple-btn-blue inline-flex items-center gap-1.5 px-4 py-2 text-xs">
+          <Link to="/project/exports" className="trace-btn-teal inline-flex items-center gap-1 px-3.5 py-1.5 text-xs">
             Export
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         ) : (
-          <Link to="/projects" className="trace-btn-teal inline-flex items-center gap-1.5 px-4 py-2 text-xs">
+          <Link to="/projects" className="trace-btn-teal inline-flex items-center gap-1 px-3.5 py-1.5 text-xs">
             Projects
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>

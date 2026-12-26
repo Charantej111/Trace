@@ -159,7 +159,8 @@ export class TavilyProvider implements SearchProvider {
 }
 
 export function getConfiguredSearchProviders(): SearchProvider[] {
-  const preferred = (process.env.SEARCH_PROVIDER || 'firecrawl').toLowerCase();
+  const rawPreferred = (process.env.SEARCH_PROVIDER || 'firecrawl').toLowerCase().trim();
+  const preferred = rawPreferred.replace(/_api_key$/, '');
   const map: Record<string, SearchProvider> = {
     firecrawl: new FirecrawlProvider(),
     exa: new ExaProvider(),
