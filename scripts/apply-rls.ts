@@ -3,9 +3,10 @@ import pg from 'pg';
 const { Client } = pg;
 
 async function applyRLS() {
-  const connectionString =
-    process.env.DATABASE_URL ||
-    'postgresql://postgres:Charantej%4061A4@db.xwisjciqnsigsrtfwdqh.supabase.co:5432/postgres';
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is required to apply RLS policies.');
+  }
 
   const client = new Client({
     connectionString,

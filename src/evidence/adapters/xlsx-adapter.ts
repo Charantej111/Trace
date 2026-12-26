@@ -1,54 +1,61 @@
+import * as XLSX from 'xlsx';
 import { AdapterParseResult, RawFeedbackRow } from '../types';
 
 export class XlsxAdapter {
-  public static async parse(file: File): Promise<AdapterParseResult> {
-    // For CSV/XLSX text fallbacks or binary spreadsheet rows
-    const text = await file.text();
-    const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
-    if (lines.length === 0) {
+  public static async parse(file: File, sheetName?: string): Promise<AdapterParseResult> {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheets = workbook.SheetNames || [];
+
+    if (sheets.length === 0) {
       return {
         headers: [],
         rows: [],
         totalRows: 0,
+        sheets: [],
         sourceMetadata: {
-          name: file.name,
+          name: file.name.replace(/\.[^/.]+$/, ''),
           type: 'xlsx',
           fileName: file.name,
-          fileSize: file.size
-        }
+          fileSize: file.size,
+        },
       };
     }
 
-    const headers = lines[0].split(/[,\t;]/).map(h => h.replace(/^["']|["']$/g, '').trim());
-    const rows: RawFeedbackRow[] = lines.slice(1).map((line, idx) => {
-      const values = line.split(/[,\t;]/).map(v => v.replace(/^["']|["']$/g, '').trim());
-      const data: Record<string, unknown> = {};
-      headers.forEach((h, hIdx) => {
-        data[h] = values[hIdx] !== undefined ? values[hIdx] : '';
-      });
-
-      return {
-        rowIndex: idx + 1,
-        data,
-        sourceLocation: {
-          fileName: file.name,
-          sheetName: 'Sheet1',
-          rowIndex: idx + 1
-        }
-      };
+    const activeSheetName = sheetName && sheets.includes(sheetName) ? sheetName : sheets[0];
+    const worksheet = workbook.Sheets[activeSheetName];
+    const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, {
+      defval: '',
+      raw: false,
     });
+
+    const headerSet = new Set<string>();
+    jsonRows.slice(0, 50).forEach((row) => {
+      Object.keys(row).forEach((key) => headerSet.add(key.trim()));
+    });
+    const headers = Array.from(headerSet);
+
+    const rows: RawFeedbackRow[] = jsonRows.map((data, idx) => ({
+      rowIndex: idx + 1,
+      data,
+      sourceLocation: {
+        fileName: file.name,
+        sheetName: activeSheetName,
+        rowIndex: idx + 1,
+      },
+    }));
 
     return {
       headers,
       rows,
       totalRows: rows.length,
-      sheets: ['Sheet1'],
+      sheets,
       sourceMetadata: {
         name: file.name.replace(/\.[^/.]+$/, ''),
         type: 'xlsx',
         fileName: file.name,
-        fileSize: file.size
-      }
+        fileSize: file.size,
+      },
     };
   }
 }

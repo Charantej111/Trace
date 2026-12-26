@@ -113,7 +113,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  envPrefix: ['VITE_', 'NEXT_PUBLIC_', 'GEMINI_', 'SUPABASE_'],
+  envPrefix: ['VITE_'],
   server: {
     open: true,
   },

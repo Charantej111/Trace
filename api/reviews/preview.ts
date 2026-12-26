@@ -1,4 +1,5 @@
 import { ReviewService } from '../../src/server/review-service';
+import { applyCorsAndSecurityHeaders, checkRateLimit, verifyOptionalAuth } from './_guard';
 
 interface VercelApiRequest {
   method?: string;
@@ -14,9 +15,7 @@ interface VercelApiResponse {
 }
 
 export default async function handler(req: VercelApiRequest, res: VercelApiResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCorsAndSecurityHeaders(req, res, 'GET, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -25,20 +24,26 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
   if (req.method !== 'GET') {
     return res.status(405).json({
       status: 'METHOD_NOT_ALLOWED',
-      message: 'Only GET requests are supported on this endpoint.'
+      message: 'Only GET requests are supported on this endpoint.',
     });
   }
+
+  if (!checkRateLimit(req, res)) return;
+  if (!(await verifyOptionalAuth(req, res))) return;
 
   const queryUrl = req.query?.url;
   const url = Array.isArray(queryUrl) ? queryUrl[0] : (queryUrl || '');
 
   const queryPlatform = req.query?.platform;
-  const platform = (Array.isArray(queryPlatform) ? queryPlatform[0] : queryPlatform) as 'google_play' | 'app_store' | undefined;
+  const platform = (Array.isArray(queryPlatform) ? queryPlatform[0] : queryPlatform) as
+    | 'google_play'
+    | 'app_store'
+    | undefined;
 
   if (!url || !url.trim()) {
     return res.status(400).json({
       status: 'INVALID_URL',
-      message: 'Missing "url" query parameter.'
+      message: 'Missing "url" query parameter.',
     });
   }
 
@@ -49,7 +54,7 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
     const error = err as Error;
     return res.status(400).json({
       status: 'APP_NOT_FOUND',
-      message: error.message || 'Failed to resolve app preview.'
+      message: error.message || 'Failed to resolve app preview.',
     });
   }
 }

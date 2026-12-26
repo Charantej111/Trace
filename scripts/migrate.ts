@@ -5,9 +5,10 @@ import path from 'path';
 const { Client } = pg;
 
 async function runMigration() {
-  const connectionString =
-    process.env.DATABASE_URL ||
-    'postgresql://postgres:Charantej%4061A4@db.xwisjciqnsigsrtfwdqh.supabase.co:5432/postgres';
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is required to run migrations.');
+  }
 
   console.log('Connecting to PostgreSQL database...');
   const client = new Client({
@@ -19,13 +20,13 @@ async function runMigration() {
     await client.connect();
     console.log('✓ Successfully connected to PostgreSQL database!');
 
-    const sqlPath = path.resolve(process.cwd(), 'supabase/migrations/20260831_init_trace_schema.sql');
+    const sqlPath = path.resolve(process.cwd(), 'supabase/migrations/20261226_reviewlens_schema.sql');
     console.log(`Reading SQL schema from ${sqlPath}...`);
     const sql = fs.readFileSync(sqlPath, 'utf8');
 
-    console.log('Executing Trace master schema migration...');
+    console.log('Executing ReviewLens schema migration...');
     await client.query(sql);
-    console.log('✓ Master schema applied successfully!');
+    console.log('✓ ReviewLens schema applied successfully!');
 
     // Verify created tables
     const res = await client.query(`

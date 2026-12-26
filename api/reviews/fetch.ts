@@ -1,4 +1,5 @@
 import { ReviewService } from '../../src/server/review-service';
+import { applyCorsAndSecurityHeaders, checkRateLimit, verifyOptionalAuth } from './_guard';
 
 interface VercelApiRequest {
   method?: string;
@@ -15,9 +16,7 @@ interface VercelApiResponse {
 }
 
 export default async function handler(req: VercelApiRequest, res: VercelApiResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCorsAndSecurityHeaders(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -26,9 +25,12 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
   if (req.method !== 'POST') {
     return res.status(405).json({
       status: 'METHOD_NOT_ALLOWED',
-      message: 'Only POST requests are supported on this endpoint.'
+      message: 'Only POST requests are supported on this endpoint.',
     });
   }
+
+  if (!checkRateLimit(req, res)) return;
+  if (!(await verifyOptionalAuth(req, res))) return;
 
   let body: Record<string, unknown> = {};
   if (typeof req.body === 'string') {
@@ -37,7 +39,7 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
     } catch {
       return res.status(400).json({
         status: 'INVALID_JSON',
-        message: 'Invalid JSON body in request.'
+        message: 'Invalid JSON body in request.',
       });
     }
   } else if (req.body && typeof req.body === 'object') {
@@ -49,7 +51,7 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
   if (!url || typeof url !== 'string' || !url.trim()) {
     return res.status(400).json({
       status: 'INVALID_URL',
-      message: 'Missing or invalid "url" in request body.'
+      message: 'Missing or invalid "url" in request body.',
     });
   }
 
@@ -64,7 +66,7 @@ export default async function handler(req: VercelApiRequest, res: VercelApiRespo
     const error = err as Error;
     return res.status(400).json({
       status: 'FETCH_ERROR',
-      message: error.message || 'Failed to fetch reviews.'
+      message: error.message || 'Failed to fetch reviews.',
     });
   }
 }
