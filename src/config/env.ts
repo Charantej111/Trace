@@ -30,10 +30,7 @@ export function getServerEnv(): ServerEnv {
     envSource.SUPABASE_ANON_KEY ||
     '';
 
-  const geminiApiKey =
-    envSource.VITE_GEMINI_API_KEY ||
-    envSource.GEMINI_API_KEY ||
-    '';
+  const geminiApiKey = envSource.GEMINI_API_KEY || '';
 
   return {
     SUPABASE_URL: supabaseUrl,

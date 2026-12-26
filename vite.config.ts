@@ -1,4 +1,4 @@
-import { defineConfig, Plugin } from 'vite';
+import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
@@ -9,7 +9,11 @@ function reviewApiPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const reqUrl = req.url || '';
-        if (!reqUrl.startsWith('/api/reviews/')) {
+        if (
+          !reqUrl.startsWith('/api/reviews/') &&
+          !reqUrl.startsWith('/api/research/') &&
+          !reqUrl.startsWith('/api/ai/')
+        ) {
           return next();
         }
 
@@ -126,6 +130,95 @@ function reviewApiPlugin(): Plugin {
             return;
           }
 
+          // 4. POST /api/research/run
+          if (pathname === '/api/research/run' && req.method === 'POST') {
+            let bodyStr = '';
+            req.on('data', chunk => {
+              bodyStr += chunk;
+            });
+
+            req.on('end', async () => {
+              try {
+                const body = JSON.parse(bodyStr || '{}');
+                const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+                if (!subject) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ status: 'INVALID_INPUT', message: 'Research "subject" is required.' }));
+                  return;
+                }
+
+                const { runAutonomousResearch } = await import('./src/server/research/orchestrator');
+                const result = await runAutonomousResearch(
+                  {
+                    subject,
+                    companyName: typeof body.companyName === 'string' ? body.companyName : undefined,
+                    websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : undefined,
+                    appStoreUrl: typeof body.appStoreUrl === 'string' ? body.appStoreUrl : undefined,
+                    playStoreUrl: typeof body.playStoreUrl === 'string' ? body.playStoreUrl : undefined,
+                    additionalUrls: Array.isArray(body.additionalUrls) ? body.additionalUrls : undefined,
+                    researchObjective: typeof body.researchObjective === 'string' ? body.researchObjective : undefined,
+                    country: typeof body.country === 'string' ? body.country : 'us',
+                    budget: body.budget && typeof body.budget === 'object' ? body.budget : undefined,
+                  },
+                  {
+                    projectId: typeof body.projectId === 'string' ? body.projectId : 'adhoc',
+                  }
+                );
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify(result));
+              } catch (err: unknown) {
+                const error = err as Error;
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'RESEARCH_FAILED', message: error.message }));
+              }
+            });
+            return;
+          }
+
+          // 5. POST /api/ai/analyze
+          if (pathname === '/api/ai/analyze' && req.method === 'POST') {
+            let bodyStr = '';
+            req.on('data', chunk => {
+              bodyStr += chunk;
+            });
+
+            req.on('end', async () => {
+              try {
+                const { default: analyzeHandler } = await import('./api/ai/analyze');
+                const parsedBody = JSON.parse(bodyStr || '{}');
+                await analyzeHandler(
+                  { method: 'POST', body: parsedBody, headers: req.headers },
+                  {
+                    status(code: number) {
+                      res.statusCode = code;
+                      return this;
+                    },
+                    setHeader(name: string, value: string) {
+                      res.setHeader(name, value);
+                      return this;
+                    },
+                    json(data: unknown) {
+                      res.setHeader('Content-Type', 'application/json');
+                      res.end(JSON.stringify(data));
+                    },
+                    end(data?: unknown) {
+                      res.end(data as string | undefined);
+                    },
+                  }
+                );
+              } catch (err: unknown) {
+                const error = err as Error;
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'ANALYSIS_ERROR', message: error.message }));
+              }
+            });
+            return;
+          }
+
           next();
         } catch (serverErr: unknown) {
           const error = serverErr as Error;
@@ -139,19 +232,39 @@ function reviewApiPlugin(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    reviewApiPlugin(),
-  ],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+export default defineConfig(({ mode }) => {
+  // Load server-only env vars (EXA_API_KEY, FIRECRAWL_API_KEY, TAVILY_API_KEY, GEMINI_API_KEY)
+  // into Node process.env for local API middleware ONLY. They are NOT exposed to the browser bundle.
+  const loaded = loadEnv(mode, process.cwd(), '');
+  for (const key of [
+    'SEARCH_PROVIDER',
+    'EXA_API_KEY',
+    'FIRECRAWL_API_KEY',
+    'TAVILY_API_KEY',
+    'GEMINI_API_KEY',
+    'GEMINI_MODEL',
+    'GEMINI_CLASSIFY_MODEL',
+    'GEMINI_SYNTHESIS_MODEL',
+  ]) {
+    if (loaded[key] && !process.env[key]) {
+      process.env[key] = loaded[key];
+    }
+  }
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      reviewApiPlugin(),
+    ],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
     },
-  },
-  envPrefix: ['VITE_'],
-  server: {
-    open: true,
-  },
+    envPrefix: ['VITE_'],
+    server: {
+      open: true,
+    },
+  };
 });
