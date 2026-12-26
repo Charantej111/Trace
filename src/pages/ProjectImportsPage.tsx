@@ -161,7 +161,7 @@ export function ProjectImportsPage() {
               Choose a CSV, XLSX, or JSON file
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Files are parsed locally and mapped to the canonical ReviewLens schema.
+              Files are parsed locally and mapped to the canonical Trace schema.
             </p>
             <input
               type="file"
@@ -222,7 +222,7 @@ export function ProjectImportsPage() {
         {step === 4 && (
           <div className="space-y-3">
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              Map your file columns to the canonical ReviewLens schema. <strong>Review Text</strong> is required.
+              Map your file columns to the canonical Trace schema. <strong>Review Text</strong> is required.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(Object.keys(IMPORT_FIELD_LABELS) as CanonicalImportField[]).map((field) => (

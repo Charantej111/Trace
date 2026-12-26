@@ -29,7 +29,7 @@ export function ProjectAnalysisPage() {
             AI Analysis (Optional)
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            ReviewLens works completely without AI. Run optional local sentiment & theme extraction grounded in your real reviews.
+            Trace works completely without AI. Run optional local sentiment & theme extraction grounded in your real reviews.
           </p>
         </div>
         <div className="flex items-center gap-2">

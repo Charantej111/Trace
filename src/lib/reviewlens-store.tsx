@@ -777,7 +777,7 @@ export function ReviewLensProvider({ children }: { children: React.ReactNode }) 
         new Set(projectSources.map((s) => s.capabilities.coverageNote).filter(Boolean))
       );
 
-      const safeSlug = (project?.name || 'reviewlens-dataset').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const safeSlug = (project?.name || 'trace-dataset').toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const ext = getExportFileExtension(input.format);
       const fileName = `${safeSlug}-${input.scope}-${new Date().toISOString().slice(0, 10)}.${ext}`;
 

@@ -43,7 +43,7 @@ export function ProjectDiscoveryPage() {
       </div>
 
       <div className="px-4 py-3 rounded-md border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs text-slate-600 dark:text-slate-300">
-        ReviewLens never auto-collects from discovered websites and never treats search result snippets as customer reviews.
+        Trace never auto-collects from discovered websites and never treats search result snippets as customer reviews.
         Approve only the exact sources you want tracked in your project.
       </div>
 

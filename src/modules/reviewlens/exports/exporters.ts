@@ -70,7 +70,7 @@ export function buildJsonExport(payload: {
   return JSON.stringify(
     {
       meta: {
-        generator: 'ReviewLens',
+        generator: 'Trace',
         projectName: payload.projectName,
         businessName: payload.businessName,
         scope: payload.scope,
@@ -107,7 +107,7 @@ export function buildMarkdownExport(payload: {
   coverageLimitations: string[];
 }): string {
   const lines: string[] = [
-    `# ReviewLens Research Dataset — ${payload.projectName}`,
+    `# Trace Research Dataset — ${payload.projectName}`,
     '',
     `- **Business / Product:** ${payload.businessName}`,
     `- **Export Scope:** ${payload.scope}`,
@@ -215,7 +215,7 @@ export function openPrintablePdfExport(payload: {
   const html = `<!DOCTYPE html>
 <html>
 <head>
-  <title>ReviewLens Report — ${escapeHtml(payload.projectName)}</title>
+  <title>Trace Report — ${escapeHtml(payload.projectName)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 36px; line-height: 1.45; }
     h1 { font-size: 22px; margin: 0 0 4px; }
@@ -228,7 +228,7 @@ export function openPrintablePdfExport(payload: {
   </style>
 </head>
 <body>
-  <h1>ReviewLens Research Dataset: ${escapeHtml(payload.projectName)}</h1>
+  <h1>Trace Research Dataset: ${escapeHtml(payload.projectName)}</h1>
   <div class="meta">
     Business/Product: ${escapeHtml(payload.businessName)} &middot;
     Reviews: ${payload.reviews.length} &middot;

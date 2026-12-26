@@ -28,18 +28,29 @@ export function Sidebar() {
 
   const navGroups = [
     {
-      label: 'WORKSPACE',
+      label: 'Insights',
       items: [
         { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-        { name: 'Research Projects', href: '/projects', icon: FolderKanban },
+        { name: 'Projects', href: '/projects', icon: FolderKanban },
+        ...(activeProject
+          ? [
+              { name: 'Overview', href: '/project/overview', icon: FileText },
+              {
+                name: 'Reviews',
+                href: '/project/reviews',
+                icon: MessageSquareText,
+                badge: activeReviews.length > 0 ? String(activeReviews.length) : undefined,
+              },
+              { name: 'AI Analysis', href: '/project/analysis', icon: Sparkles },
+            ]
+          : []),
       ],
     },
     ...(activeProject
       ? [
           {
-            label: activeProject.name.toUpperCase(),
+            label: 'Tools',
             items: [
-              { name: 'Overview', href: '/project/overview', icon: FileText },
               {
                 name: 'Sources',
                 href: '/project/sources',
@@ -51,60 +62,57 @@ export function Sidebar() {
                 href: '/project/discovery',
                 icon: Compass,
                 badge: pendingDiscoveryCount > 0 ? String(pendingDiscoveryCount) : undefined,
-                badgeVariant: 'amber' as const,
+                badgeVariant: 'lime' as const,
               },
               {
                 name: 'Collection Jobs',
                 href: '/project/jobs',
                 icon: PlayCircle,
-                badge: failedJobsCount > 0 ? `${failedJobsCount} failed` : undefined,
+                badge: failedJobsCount > 0 ? `${failedJobsCount}` : undefined,
                 badgeVariant: failedJobsCount > 0 ? ('critical' as const) : undefined,
               },
               { name: 'Imports', href: '/project/imports', icon: Upload },
-              {
-                name: 'Reviews',
-                href: '/project/reviews',
-                icon: MessageSquareText,
-                badge: activeReviews.length > 0 ? String(activeReviews.length) : undefined,
-              },
-              { name: 'AI Analysis', href: '/project/analysis', icon: Sparkles },
               { name: 'Exports', href: '/project/exports', icon: Download },
             ],
           },
         ]
       : []),
     {
-      label: 'SETTINGS',
-      items: [{ name: 'Settings', href: '/settings', icon: Settings }],
+      label: 'Resources',
+      items: [
+        { name: 'Settings', href: '/settings', icon: Settings },
+        {
+          name: user ? 'Account' : isConfigured ? 'Sign in' : 'Workspace',
+          href: '/auth',
+          icon: UserCircle2,
+        },
+      ],
     },
   ];
 
   return (
-    <aside className="w-60 bg-white dark:bg-[#0E1013] border-r border-slate-200 dark:border-white/8 flex flex-col justify-between shrink-0 h-screen sticky top-0 text-xs select-none">
+    <aside className="hidden md:flex w-60 bg-white dark:bg-[#171B14] border border-[#E6E8E0] dark:border-white/8 rounded-3xl flex-col justify-between shrink-0 h-full text-xs select-none overflow-hidden shadow-[0_2px_12px_-6px_rgba(28,34,23,0.06)]">
       <div className="flex flex-col h-full overflow-hidden">
-        <div className="p-4 border-b border-slate-200/80 dark:border-white/8">
-          <Link to="/" className="flex items-center gap-2.5 px-1">
-            <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center font-bold text-xs tracking-tight">
-              RL
+        {/* Brand */}
+        <div className="px-5 pt-6 pb-5">
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-xl bg-[#F3F4EE] dark:bg-white/10 flex items-center justify-center p-1.5 border border-[#E5E7DF] dark:border-white/10 shrink-0">
+              <img src="/trace logo.png" alt="Trace" className="w-full h-full object-contain" />
             </div>
-            <div>
-              <span className="font-semibold tracking-tight text-slate-900 dark:text-[#EDEDED] text-sm block leading-none">
-                ReviewLens
-              </span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                Review Research Workspace
-              </span>
-            </div>
+            <span className="font-bold tracking-tight text-[#1C2217] dark:text-white text-[17px] leading-none">
+              Trace
+            </span>
           </Link>
         </div>
 
-        <nav className="p-2.5 space-y-5 flex-1 overflow-y-auto">
+        {/* Navigation Groups */}
+        <nav className="px-3 space-y-5 flex-1 overflow-y-auto">
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
-              <span className="px-2.5 text-[10px] font-medium text-slate-400 dark:text-slate-500 tracking-wider uppercase block truncate">
+              <span className="px-3 text-[11px] font-medium text-[#7C8274] dark:text-slate-500 block">
                 {group.label}
               </span>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 pt-0.5">
                 {group.items.map((item) => {
                   const isActive =
                     item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
@@ -113,28 +121,28 @@ export function Sidebar() {
                     <Link
                       key={item.name}
                       to={item.href}
-                      className={`group relative flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors ${
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] transition-colors ${
                         isActive
-                          ? 'bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white font-semibold'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5 font-medium'
+                          ? 'bg-[#F1F2EC] dark:bg-white/10 text-[#1C2217] dark:text-white font-semibold'
+                          : 'text-[#5C6355] dark:text-[#A4AB9B] hover:text-[#1C2217] dark:hover:text-white hover:bg-[#F7F8F4] dark:hover:bg-white/5 font-medium'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            isActive ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-[#2C3422] dark:text-[#CBE878]' : 'text-[#8B9182] dark:text-[#78806F]'
                           }`}
                         />
                         <span className="truncate">{item.name}</span>
                       </div>
                       {item.badge && (
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
                             item.badgeVariant === 'critical'
-                              ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50'
-                              : item.badgeVariant === 'amber'
-                              ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-900/50'
-                              : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                              ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400'
+                              : item.badgeVariant === 'lime'
+                              ? 'bg-[#DCEB8F] text-[#222B1A] font-semibold'
+                              : 'bg-[#E9EBE3] dark:bg-white/10 text-[#555C4E] dark:text-slate-300'
                           }`}
                         >
                           {item.badge}
@@ -148,24 +156,23 @@ export function Sidebar() {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-slate-200/80 dark:border-white/8 text-[11px] text-slate-500 dark:text-slate-400 space-y-2">
-          {activeProject && (
-            <div className="px-2 py-1">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Active Project</div>
-              <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+        {/* Active Project Footer */}
+        <div className="p-4 border-t border-[#ECEEE7] dark:border-white/8">
+          {activeProject ? (
+            <div className="px-3 py-2.5 rounded-2xl bg-[#F4F5EF] dark:bg-white/5">
+              <div className="text-[10px] uppercase tracking-wider text-[#7C8274]">Active Project</div>
+              <div className="text-xs font-semibold text-[#1C2217] dark:text-white truncate mt-0.5">
                 {activeProject.businessName}
               </div>
             </div>
+          ) : (
+            <Link
+              to="/projects"
+              className="block px-3 py-2 rounded-2xl bg-[#F4F5EF] dark:bg-white/5 text-[11px] font-medium text-[#5C6355] dark:text-slate-300 text-center hover:bg-[#E9EBE3] transition-colors"
+            >
+              Create your first project
+            </Link>
           )}
-          <Link
-            to="/auth"
-            className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-white/5 text-slate-600 dark:text-slate-300 transition-colors"
-          >
-            <UserCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">
-              {user ? user.email : isConfigured ? 'Sign in' : 'Local workspace'}
-            </span>
-          </Link>
         </div>
       </div>
     </aside>

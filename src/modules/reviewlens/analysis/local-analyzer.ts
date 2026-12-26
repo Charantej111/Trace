@@ -69,7 +69,7 @@ export function runOptionalLocalAnalysis(
       label: classified.intent,
       supportingReviewIds: [review.id],
       confidence: classified.confidence === 'high' ? 0.82 : classified.confidence === 'medium' ? 0.65 : 0.45,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'deterministic-classifier-v1',
       createdAt: now,
     });
@@ -85,7 +85,7 @@ export function runOptionalLocalAnalysis(
       summary: `${bucket.length} review(s) mention ${topic.toLowerCase()}-related keywords.`,
       supportingReviewIds: bucket.map((r) => r.id),
       confidence: 0.72,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'keyword-theme-v1',
       createdAt: now,
     });
@@ -102,7 +102,7 @@ export function runOptionalLocalAnalysis(
       summary: `${positiveIds.length} review(s) classified as positive.`,
       supportingReviewIds: positiveIds,
       confidence: 0.75,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'deterministic-classifier-v1',
       createdAt: now,
     });
@@ -119,7 +119,7 @@ export function runOptionalLocalAnalysis(
       summary: `${negativeIds.length} review(s) classified as negative.`,
       supportingReviewIds: negativeIds,
       confidence: 0.75,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'deterministic-classifier-v1',
       createdAt: now,
     });
@@ -135,7 +135,7 @@ export function runOptionalLocalAnalysis(
       summary: `${complaintIds.length} review(s) flagged as complaints or bug reports.`,
       supportingReviewIds: complaintIds,
       confidence: 0.7,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'deterministic-classifier-v1',
       createdAt: now,
     });
@@ -151,7 +151,7 @@ export function runOptionalLocalAnalysis(
       summary: `${expectationIds.length} review(s) express feature requests or expectations.`,
       supportingReviewIds: expectationIds,
       confidence: 0.68,
-      provider: 'reviewlens_local_nlp',
+      provider: 'trace_local_nlp',
       model: 'deterministic-classifier-v1',
       createdAt: now,
     });

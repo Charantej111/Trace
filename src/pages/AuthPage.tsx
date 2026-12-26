@@ -87,7 +87,7 @@ export function AuthPage() {
       >
         <div>
           <h1 className="text-base font-semibold text-slate-900 dark:text-white">
-            {mode === 'signin' ? 'Sign in to ReviewLens' : 'Create a ReviewLens account'}
+            {mode === 'signin' ? 'Sign in to Trace' : 'Create a Trace account'}
           </h1>
           <p className="text-slate-500 mt-0.5">
             Access your research projects, sources, and exported datasets securely.
