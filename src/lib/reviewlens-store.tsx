@@ -75,6 +75,15 @@ interface ReviewLensContextType extends ReviewLensState {
   rejectDiscoveryResult: (resultId: string) => void;
 
   runCollectionForSource: (sourceId: string, limit?: number) => Promise<CollectionJob>;
+  runAutoResearchForProject: (
+    projectId: string,
+    query: string,
+    options?: { limitPerSource?: number; country?: string }
+  ) => Promise<{
+    addedCount: number;
+    duplicateCount: number;
+    summaries: { platform: string; label: string; status: string; collectedCount: number; note: string; url?: string }[];
+  }>;
   importReviewsFromRows: (input: {
     projectId: string;
     fileName: string;
@@ -582,6 +591,161 @@ export function ReviewLensProvider({ children }: { children: React.ReactNode }) 
     [state.sources, state.reviews]
   );
 
+  const runAutoResearchForProject = useCallback(
+    async (
+      projectId: string,
+      query: string,
+      options: { limitPerSource?: number; country?: string } = {}
+    ) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (isSupabaseConfigured() && supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
+      }
+
+      const res = await fetch('/api/reviews/auto-research', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: query.trim(),
+          limitPerSource: options.limitPerSource || 50,
+          country: options.country || 'us',
+        }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.message || `Auto-research failed with HTTP ${res.status}`);
+      }
+
+      const summaries = Array.isArray(payload.sources) ? payload.sources : [];
+      const rawItems = Array.isArray(payload.items) ? payload.items : [];
+      const now = new Date().toISOString();
+
+      const existingReviews = state.reviews.filter((r) => r.projectId === projectId);
+      const existingFingerprints = new Set(existingReviews.map((r) => r.fingerprint).filter(Boolean));
+      const existingExternal = new Set(
+        existingReviews.filter((r) => r.externalId).map((r) => `${r.platform}:${r.externalId}`)
+      );
+
+      const createdSources: ReviewSource[] = [];
+      const sourceIdByPlatform = new Map<string, string>();
+      const createdJobs: CollectionJob[] = [];
+
+      for (const s of summaries) {
+        const plat = (s.platform === 'google_play' || s.platform === 'app_store' ? s.platform : 'web') as SourcePlatform;
+        const descriptor = PLATFORM_REGISTRY[plat];
+        const srcId = makeId('src');
+        sourceIdByPlatform.set(s.platform, srcId);
+
+        if (s.collectedCount > 0 || s.url) {
+          createdSources.push({
+            id: srcId,
+            projectId,
+            platform: plat,
+            businessName: s.label,
+            url: s.url,
+            collectionMethod: s.platform === 'reddit' || s.platform === 'hacker_news' ? 'public_feed' : descriptor.collectionMethod,
+            accessRequirements: [],
+            capabilities: {
+              ...descriptor.capabilities,
+              coverageNote: s.note,
+            },
+            status: s.status === 'completed' ? 'completed' : s.status === 'failed' ? 'failed' : 'partial',
+            metadata: { autoResearchQuery: query, originPlatform: s.platform },
+            lastCollectedAt: now,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        createdJobs.push({
+          id: makeId('job'),
+          projectId,
+          sourceId: srcId,
+          sourceLabel: s.label,
+          platform: plat,
+          status: s.status === 'failed' ? 'failed' : s.status === 'completed' ? 'completed' : 'partial',
+          startedAt: now,
+          completedAt: now,
+          recordsRetrieved: Number(s.collectedCount) || 0,
+          recordsSkipped: 0,
+          duplicateRecords: 0,
+          failedRecords: 0,
+          pagesFetched: 1,
+          coverageLimitations: s.note,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+
+      const freshReviews: ReviewRecord[] = [];
+      let duplicateCount = 0;
+
+      for (const item of rawItems) {
+        const text = String(item.reviewText || '').trim();
+        if (!text) continue;
+        const externalId = item.externalId ? String(item.externalId).trim() : undefined;
+        const platform = String(item.platform || 'web');
+        const fpKey = externalId
+          ? `${platform}:${externalId}`
+          : `${platform}:${normalizeReviewTextForDedupe(text)}:${item.authorName || ''}:${item.reviewDate || ''}`;
+        const fingerprint = await sha256Fingerprint(fpKey);
+
+        const isDup =
+          (externalId && existingExternal.has(`${platform}:${externalId}`)) ||
+          existingFingerprints.has(fingerprint);
+
+        if (isDup) {
+          duplicateCount++;
+          continue;
+        }
+        if (externalId) existingExternal.add(`${platform}:${externalId}`);
+        existingFingerprints.add(fingerprint);
+
+        const pii = PiiRedactor.redact(text);
+        freshReviews.push({
+          id: makeId('rev'),
+          projectId,
+          sourceId: sourceIdByPlatform.get(platform) || createdSources[0]?.id || makeId('src'),
+          externalId,
+          platform,
+          businessName: item.businessName || query,
+          location: item.location || undefined,
+          rating: typeof item.rating === 'number' ? item.rating : undefined,
+          reviewTitle: item.reviewTitle || undefined,
+          reviewText: text,
+          analysisText: pii.analysisText,
+          authorName: item.authorName || undefined,
+          language: 'en',
+          reviewDate: item.reviewDate || undefined,
+          collectedAt: now,
+          originalUrl: item.originalUrl || undefined,
+          isDuplicate: false,
+          fingerprint,
+          metadata: { autoResearchQuery: query, hasPiiRedactions: pii.hasRedactions },
+          rawPayload: item.rawPayload || {},
+        });
+      }
+
+      setState((prev) => ({
+        ...prev,
+        sources: [...createdSources, ...prev.sources],
+        collectionJobs: [...createdJobs, ...prev.collectionJobs],
+        reviews: [...freshReviews, ...prev.reviews],
+      }));
+
+      return {
+        addedCount: freshReviews.length,
+        duplicateCount,
+        summaries,
+      };
+    },
+    [state.reviews]
+  );
+
   const importReviewsFromRows = useCallback(
     async (input: {
       projectId: string;
@@ -869,6 +1033,7 @@ export function ReviewLensProvider({ children }: { children: React.ReactNode }) 
     approveDiscoveryResult,
     rejectDiscoveryResult,
     runCollectionForSource,
+    runAutoResearchForProject,
     importReviewsFromRows,
     runOptionalAnalysis,
     clearAnalysesForProject,

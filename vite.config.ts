@@ -89,6 +89,43 @@ function reviewApiPlugin(): Plugin {
             return;
           }
 
+          // 3. POST /api/reviews/auto-research
+          if (pathname === '/api/reviews/auto-research' && req.method === 'POST') {
+            let bodyStr = '';
+            req.on('data', chunk => {
+              bodyStr += chunk;
+            });
+
+            req.on('end', async () => {
+              try {
+                const body = JSON.parse(bodyStr || '{}');
+                const { query, limitPerSource = 50, country = 'us' } = body;
+
+                if (!query || typeof query !== 'string' || !query.trim()) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ status: 'INVALID_QUERY', message: 'Missing "query" in request body.' }));
+                  return;
+                }
+
+                const { runAutoResearch } = await import('./src/server/auto-research-service');
+                const result = await runAutoResearch(query.trim(), {
+                  limitPerSource: Number(limitPerSource) || 50,
+                  country: typeof country === 'string' ? country : 'us',
+                });
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify(result));
+              } catch (err: unknown) {
+                const error = err as Error;
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'AUTO_RESEARCH_ERROR', message: error.message }));
+              }
+            });
+            return;
+          }
+
           next();
         } catch (serverErr: unknown) {
           const error = serverErr as Error;
