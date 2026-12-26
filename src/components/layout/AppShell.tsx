@@ -39,10 +39,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={tab.href}
                   to={tab.href}
-                  className={`py-3 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${isActive
+                  className={`py-3 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${
+                    isActive
                       ? 'border-[var(--accent)] text-[var(--text-primary)] font-semibold'
                       : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
+                  }`}
                 >
                   {tab.label}
                 </Link>
