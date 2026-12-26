@@ -297,3 +297,43 @@ export interface ReviewSourceAdapter {
     options: CollectionOptions
   ): AsyncIterable<RawReview>;
 }
+
+export interface PersistedAnalysisReport {
+  projectId: string;
+  provider: string;
+  model: string;
+  executiveSummary: string;
+  themes: { label: string; sentiment: string; summary: string; supportingReviewIds: string[] }[];
+  topComplaints: { label: string; summary: string; supportingReviewIds: string[] }[];
+  topPraises: { label: string; summary: string; supportingReviewIds: string[] }[];
+  limitations: string[];
+  stats?: {
+    totalRecords: number;
+    averageRating: number | null;
+    sourceDistribution: Record<string, number>;
+    ratingDistribution: Record<string, number>;
+  };
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    estimatedCostUsd: number;
+  };
+  createdAt: string;
+}
+
+export interface PersistedResearchRunMeta {
+  jobId: string;
+  entityType: string;
+  canonicalName: string;
+  searchProvider: string;
+  searchQueriesExecuted: number;
+  pagesExtracted: number;
+  failedRequests: number;
+  retries: number;
+  durationMs: number;
+  budgetReached: boolean;
+  duplicatesRemoved: number;
+  irrelevantFiltered: number;
+  coverageLimitations: string[];
+  completedAt: string;
+}

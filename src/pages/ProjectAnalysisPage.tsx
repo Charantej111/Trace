@@ -13,11 +13,18 @@ interface GeminiReport {
 }
 
 export function ProjectAnalysisPage() {
-  const { activeProject, activeReviews, activeAnalyses, runOptionalAnalysis, clearAnalysesForProject } =
-    useReviewLens();
+  const {
+    activeProject,
+    activeReviews,
+    activeAnalyses,
+    activeAnalysisReport,
+    runOptionalAnalysis,
+    saveAnalysisReport,
+    clearAnalysesForProject,
+  } = useReviewLens();
   const [running, setRunning] = useState(false);
-  const [geminiReport, setGeminiReport] = useState<GeminiReport | null>(null);
   const [engineNote, setEngineNote] = useState<string | null>(null);
+  const geminiReport = activeAnalysisReport;
 
   if (!activeProject) {
     return (
@@ -50,15 +57,34 @@ export function ProjectAnalysisPage() {
         }),
       });
       if (res.ok) {
-        const data = (await res.json()) as GeminiReport;
-        setGeminiReport(data);
+        const data = (await res.json()) as GeminiReport & {
+          limitations?: string[];
+          stats?: {
+            totalRecords: number;
+            averageRating: number | null;
+            sourceDistribution: Record<string, number>;
+            ratingDistribution: Record<string, number>;
+          };
+          usage?: { inputTokens: number; outputTokens: number; estimatedCostUsd: number };
+        };
+        saveAnalysisReport(activeProject.id, {
+          projectId: activeProject.id,
+          provider: data.provider || 'gemini',
+          model: data.model || 'gemini-2.5-flash',
+          executiveSummary: data.executiveSummary || '',
+          themes: data.themes || [],
+          topComplaints: data.topComplaints || [],
+          topPraises: data.topPraises || [],
+          limitations: data.limitations || [],
+          stats: data.stats,
+          usage: data.usage,
+          createdAt: new Date().toISOString(),
+        });
         setEngineNote(`Enhanced with ${data.model} (server-side) + local per-review classification.`);
       } else {
-        setGeminiReport(null);
         setEngineNote('Completed using built-in local analyzer. Configure GEMINI_API_KEY on server for AI executive summaries.');
       }
     } catch {
-      setGeminiReport(null);
       setEngineNote('Completed using built-in local analyzer.');
     } finally {
       setRunning(false);
@@ -88,7 +114,6 @@ export function ProjectAnalysisPage() {
             <button
               onClick={() => {
                 clearAnalysesForProject(activeProject.id);
-                setGeminiReport(null);
                 setEngineNote(null);
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#D8DBD1] dark:border-white/15 text-xs font-medium"

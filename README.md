@@ -1,60 +1,66 @@
 # Trace
 
-**A focused customer review collection, cleaning, exploration, and export platform.**
+**Autonomous customer review research, cleaning, analysis, and export platform.**
 
-Trace helps researchers gather customer reviews from multiple sources, import existing datasets, normalize and deduplicate records, optionally run grounded analysis, and export clean, traceable research files.
+Enter a product name, business name, website, or app store URL. Trace resolves the subject, plans targeted queries, discovers and collects accessible public feedback across multiple sources, deduplicates and cleans the dataset, runs evidence-backed AI analysis (with Gemini or local fallback), and exports clean research files.
 
 ---
 
-## Core Pipeline
+## End-to-End Pipeline
 
 ```text
-Create Project
-  → Add Source Links / Source Discovery (manual approval)
-  → Collect Reviews (Google Play, App Store) OR Import Files (CSV, XLSX, JSON)
-  → Normalize to Canonical Review Schema + PII Redaction
-  → SHA-256 Duplicate Detection (flagged, never silently deleted)
-  → Review Explorer (search, filter, sort, inspect, multi-select)
-  → Optional Analysis (built-in local analyzer — no API key required)
-  → Export Center (CSV, binary XLSX, JSON, Markdown, printable PDF)
+1. Research Input (product/business name, optional website & extra links)
+      ↓
+2. Entity Resolution (mobile_app / saas / local_business / physical_product / service)
+      ↓
+3. Dynamic Research Planner (category-specific queries + budget stop rules)
+      ↓
+4. Autonomous Discovery (Firecrawl → Exa → Tavily fallback + Play/App Store search)
+      ↓
+5. Accessibility & Safety Check (SSRF guard + restricted-domain handling)
+      ↓
+6. Collection (Google Play up to 1,000, App Store ~500 paginated, Reddit/HN, Firecrawl extract, OR CSV/XLSX/JSON import)
+      ↓
+7. Cleaning & Deduplication (verbatim text preserved, PII redacted, SHA-256 dedupe)
+      ↓
+8. Dataset Explorer (search, filters, sorting, pagination, detail drawer, multi-select)
+      ↓
+9. AI Analysis (server-side Gemini w/ deterministic stats & prompt-injection fencing; offline local fallback)
+      ↓
+10. Export Center (CSV, binary XLSX, JSON, Markdown, printable PDF report)
 ```
 
 ---
 
-## What Works Out of the Box
+## Key Capabilities
 
-- **Research Projects** — Create, edit, archive, and delete projects (`Project Name`, `Business / Product Name`, optional `Website` & `Description`).
-- **Sources & Discovery** — Add single or multiple review URLs, validate syntax, detect platforms, and generate candidate lookup links requiring manual approval.
-- **Automated Collection (Supported Public Feeds)**
-  - **Google Play Store** (`google-play-scraper` via `/api/reviews/fetch`, up to 100 recent public reviews per run).
-  - **Apple App Store** (public iTunes RSS customer reviews feed via `/api/reviews/fetch`, storefront-limited).
-  - **Google Maps / Trustpilot** — flagged as `authorization_required` (official owner APIs required; no unauthorized scraping).
-  - **Amazon / Generic Web** — flagged as `unsupported` (manual file import only).
-- **8-Step Import Center** — Upload **CSV**, binary **XLSX/XLS** (via SheetJS), or **JSON** with preview, automatic header detection, manual field mapping, validation, and duplicate flagging.
-- **Review Explorer** — Full-text search, platform/rating/location/language/sentiment filters, sorting, pagination, detail drawer, multi-select, and bulk CSV export.
+- **Autonomous Research Agent (`/api/research/run`)**
+  - Entity resolution & dynamic query planning inside `src/server/research/`.
+  - Modular search providers with **automatic rate-limit fallback**: `SEARCH_PROVIDER` → **Firecrawl** (search + markdown extraction) → **Exa** (semantic discovery) → **Tavily** (fast search) → direct public APIs.
+  - Budget limits (`maxSearchQueries`, `maxPages`, `maxRecords`, `maxEstimatedSpendUsd`) and persisted run metadata (`activeLastRun`).
+- **Source Collection & Compliance**
+  - **Google Play Store:** up to **1,000** recent public reviews per run.
+  - **Apple App Store:** multi-page RSS pagination (up to **~500** recent reviews per storefront).
+  - **Reddit & Hacker News:** exact-phrase filtered public discussions/comments.
+  - **Restricted platforms** (`linkedin.com`, `quora.com`, `facebook.com`, `instagram.com`, `amazon.com`) are marked `authorization_required` rather than scraped.
+- **8-Step Import Center** — Upload **CSV**, binary **XLSX/XLS** (SheetJS), or **JSON** with preview, header auto-detection, manual mapping, validation, and SHA-256 duplicate flagging.
+- **Grounded AI Analysis (`/api/ai/analyze`)**
+  - Centralized server-side model configuration (`GEMINI_CLASSIFY_MODEL`, `GEMINI_SYNTHESIS_MODEL`).
+  - Deterministic backend statistics (never asks AI to invent percentages).
+  - Prompt-injection fencing (`<untrusted_source_data>`) and hallucinated-ID filtering.
+  - Persists executive summary, themes, top praises, top complaints, token usage, and limitations across refreshes.
+  - Automatically falls back to the built-in local deterministic analyzer when `GEMINI_API_KEY` is unavailable.
 - **Export Center** — Download **CSV**, native binary **XLSX**, **JSON**, **Markdown**, or a printable **PDF report** with source attribution and coverage limitations.
-
-> **Current Storage:** Works immediately using browser `localStorage` with zero setup. Cloud persistence and multi-user RLS are prepared in [supabase/migrations/20261226_reviewlens_schema.sql](supabase/migrations/20261226_reviewlens_schema.sql).
+- **Code-Split SPA** — Route-level lazy loading keeps individual page chunks between `4–12 KB`.
 
 ---
 
-## How Analysis Works (Optional)
+## Security & Rate-Limit Safeguards
 
-Analysis is **strictly optional** and never required to collect, clean, explore, or export reviews.
-
-1. **Built-in Local Analyzer (Active Now — Zero API Key)**
-   - Lives in `src/modules/reviewlens/analysis/local-analyzer.ts`.
-   - Uses Trace's deterministic classifier (`src/intelligence/classification/classifier.ts`) on PII-redacted text (`analysisText`) + star rating alignment.
-   - Produces:
-     - **Sentiment classification** (`positive`, `neutral`, `negative`) per review.
-     - **Intent tagging** (`praise`, `complaint`, `bug_report`, `feature_request`, `question`).
-     - **Topic / theme buckets** (Reliability, Performance, Pricing, Support, Usability, Features, Delivery).
-     - **Summary groupings** (positive experiences, negative experiences, complaints & bugs, customer expectations).
-   - Every single output stores its `supportingReviewIds` referencing real reviews—never fabricated quotes or automatic product decisions.
-
-2. **Cloud LLM Analysis (Gemini — Optional Extension)**
-   - Can be configured server-side (never exposing `GEMINI_API_KEY` to the browser) for richer evidence-backed summaries and topic extraction.
-   - Strictly restricted from the Vite client bundle via `envPrefix: ['VITE_']`.
+- **Strict key isolation:** `vite.config.ts` locks `envPrefix: ['VITE_']`. Server-only secrets (`FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`) are loaded exclusively into Node `process.env` and **never** enter the browser bundle.
+- **SSRF protection:** Blocks `localhost`, loopback, RFC1918 private IPs, link-local `169.254.169.254`, IPv6 private ranges, and non-HTTP(S) schemes (e.g., `file://`).
+- **Rate-limit retries:** `fetchWithRetry()` handles HTTP `429` (honoring `Retry-After`) and transient `502`/`503`/`504` errors with bounded exponential backoff + jitter.
+- **API guard:** Per-IP sliding-window rate limiting (`30 req/min`), configurable CORS (`ALLOWED_ORIGIN`), and optional/enforceable JWT verification (`REQUIRE_API_AUTH=true`).
 
 ---
 
@@ -71,9 +77,10 @@ Build & type-check:
 npm run build
 ```
 
-Run unit tests:
+Run automated tests (15 tests, zero API credits consumed):
 
 ```bash
+npx --no-install esbuild src/tests/research-agent.test.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-test/research-agent.test.mjs && node dist-test/research-agent.test.mjs
 npx --no-install esbuild src/tests/trace-core.test.ts --bundle --platform=node --format=esm --outfile=dist-test/trace-core.test.mjs && node dist-test/trace-core.test.mjs
 ```
 
@@ -81,26 +88,28 @@ npx --no-install esbuild src/tests/trace-core.test.ts --bundle --platform=node -
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` if connecting Supabase or deploying to Vercel:
+Copy `.env.example` to `.env` (and mirror server-only vars in Vercel project settings):
 
 ```env
 # Client-safe (exposed to browser via VITE_ prefix)
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 
-# Server-only (never exposed to browser bundle)
+# Server-only secrets (NEVER prefix with VITE_)
 DATABASE_URL=postgresql://postgres:password@db.your-project.supabase.co:5432/postgres
 ALLOWED_ORIGIN=https://your-vercel-app.vercel.app
 REQUIRE_API_AUTH=false
-```
 
-### Applying the Supabase Schema
+# Search & Extraction Providers (Firecrawl preferred default)
+SEARCH_PROVIDER=firecrawl
+FIRECRAWL_API_KEY=fc-your-firecrawl-api-key
+EXA_API_KEY=your-exa-api-key
+TAVILY_API_KEY=tvly-your-tavily-api-key
 
-Run [supabase/migrations/20261226_reviewlens_schema.sql](supabase/migrations/20261226_reviewlens_schema.sql) in the Supabase SQL Editor, or via:
-
-```powershell
-$env:DATABASE_URL="postgresql://..."
-npx tsx scripts/migrate.ts
+# Gemini AI (Server-only)
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_CLASSIFY_MODEL=gemini-2.5-flash-lite
+GEMINI_SYNTHESIS_MODEL=gemini-2.5-flash
 ```
 
 ---
@@ -109,18 +118,28 @@ npx tsx scripts/migrate.ts
 
 ```text
 api/
+  ai/analyze.ts                # Server-side Gemini synthesis w/ deterministic stats
+  research/run.ts              # Controlled autonomous research agent endpoint
   reviews/
-    _guard.ts           # CORS, security headers, rate limit, optional JWT check
-    preview.ts          # GET /api/reviews/preview
-    fetch.ts            # POST /api/reviews/fetch
+    _guard.ts                  # CORS, security headers, rate limit, optional JWT
+    preview.ts                 # GET /api/reviews/preview
+    fetch.ts                   # POST /api/reviews/fetch
+    auto-research.ts           # Legacy public API search endpoint
 src/
-  components/layout/    # AppShell, Sidebar, Header
-  evidence/             # CSV, XLSX (SheetJS), JSON, Paste adapters + PII redactor
-  intelligence/         # Reusable deterministic sentiment classifier
-  lib/                  # Trace store, Auth context, Supabase client, theme
-  modules/reviewlens/   # Core types, source registry, discovery, mapping, analysis, exporters
-  pages/                # Dashboard, Projects, Overview, Sources, Discovery, Jobs, Imports, Reviews, Analysis, Exports, Settings, Auth
-  tests/                # trace-core.test.ts
+  components/layout/           # AppShell, Sidebar, Header
+  evidence/                    # CSV, XLSX (SheetJS), JSON, Paste adapters + PII redactor
+  intelligence/                # Reusable deterministic sentiment classifier
+  lib/                         # Trace store, Auth context, Supabase client, theme
+  modules/reviewlens/          # Canonical types, source registry, discovery, mapping, local analyzer, exporters
+  pages/                       # Lazy-loaded pages (Dashboard, Projects, Discovery, Sources, Jobs, Imports, Reviews, Analysis, Exports, Settings, Auth)
+  server/
+    review-service.ts          # Google Play & paginated App Store collection
+    auto-research-service.ts   # Play, App Store, Reddit, and HN search collectors
+    research/                  # types, security (SSRF + retry), model-config, search-providers, entity-resolver, research-planner, orchestrator
+  tests/
+    trace-core.test.ts         # 10 unit tests
+    research-agent.test.ts     # 5 tests (SSRF, prompt-injection, Mobile App, SaaS, Local Business)
 supabase/
-  migrations/           # 20261226_reviewlens_schema.sql (UUIDs, strict RLS, Storage buckets)
+  migrations/
+    20261226_reviewlens_schema.sql
 ```
