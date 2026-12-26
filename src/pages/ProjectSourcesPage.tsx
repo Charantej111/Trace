@@ -23,6 +23,7 @@ export function ProjectSourcesPage() {
   const [showBulk, setShowBulk] = useState(false);
   const [bulkUrls, setBulkUrls] = useState('');
   const [busySourceId, setBusySourceId] = useState<string | null>(null);
+  const [collectLimit, setCollectLimit] = useState<number>(200);
   const [message, setMessage] = useState<string | null>(null);
 
   if (!activeProject) {
@@ -55,12 +56,15 @@ export function ProjectSourcesPage() {
   const handleCollect = async (sourceId: string) => {
     setBusySourceId(sourceId);
     setMessage(null);
-    const job = await runCollectionForSource(sourceId, 50);
+    const job = await runCollectionForSource(sourceId, collectLimit);
     setBusySourceId(null);
     if (job.status === 'failed') {
       setMessage(`Collection failed: ${String(job.errorDetails?.message || 'See Collection Jobs for details.')}`);
     } else {
-      setMessage(`Collected ${job.recordsRetrieved} review(s) (${job.duplicateRecords} duplicates flagged).`);
+      const freshCount = Math.max(0, job.recordsRetrieved - job.duplicateRecords);
+      setMessage(
+        `Collected ${job.recordsRetrieved} review(s): ${freshCount} new, ${job.duplicateRecords} duplicates skipped.`
+      );
     }
   };
 
@@ -76,6 +80,18 @@ export function ProjectSourcesPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={collectLimit}
+            onChange={(e) => setCollectLimit(Number(e.target.value))}
+            title="Max reviews per collection run"
+            className="px-3 py-2 rounded-full border border-[#D8DBD1] dark:border-white/15 bg-white dark:bg-[#0F120D] text-xs font-medium text-[#1C2217] dark:text-white"
+          >
+            <option value={50}>Limit: 50</option>
+            <option value={100}>Limit: 100</option>
+            <option value={200}>Limit: 200</option>
+            <option value={500}>Limit: 500</option>
+            <option value={1000}>Limit: 1000 (Play)</option>
+          </select>
           <button
             type="button"
             onClick={() => setShowBulk((v) => !v)}
@@ -214,7 +230,7 @@ export function ProjectSourcesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
-                        {src.capabilities.canCollectAutomatically && (
+                        {src.capabilities.canCollectAutomatically ? (
                           <button
                             disabled={busySourceId === src.id}
                             onClick={() => handleCollect(src.id)}
@@ -223,6 +239,14 @@ export function ProjectSourcesPage() {
                             <Play className="w-3 h-3" />
                             {busySourceId === src.id ? 'Collecting...' : 'Collect'}
                           </button>
+                        ) : (
+                          <Link
+                            to="/project/imports"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#D8DBD1] dark:border-white/15 text-[11px] font-medium text-[#1C2217] dark:text-white hover:bg-[#F3F4EE] dark:hover:bg-white/10"
+                          >
+                            <Upload className="w-3 h-3" />
+                            Import
+                          </Link>
                         )}
                         <button
                           onClick={() => deleteSource(src.id)}

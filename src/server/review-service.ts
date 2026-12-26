@@ -105,10 +105,10 @@ export class ReviewService {
   public static async fetchReviews(
     url: string,
     platformHint?: ReviewPlatform,
-    limit = 50
+    limit = 200
   ): Promise<ReviewFetchResult> {
     const platform = platformHint || ReviewService.detectPlatform(url);
-    const cappedLimit = Math.min(100, Math.max(1, limit));
+    const cappedLimit = Math.min(1000, Math.max(1, limit));
 
     if (platform === 'google_play') {
       const appId = GooglePlayAdapter.parseAppIdentifier(url);
@@ -171,15 +171,34 @@ export class ReviewService {
           'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15',
           'Accept': 'application/xml,text/xml,application/json,*/*'
         };
+        const maxPages = Math.min(10, Math.ceil(cappedLimit / 50));
+        const seenIds = new Set<string>();
 
-        // 1. Primary: Fetch Apple native XML/Atom customer reviews feed (reliable across all international storefronts)
-        const xmlUrl = `https://itunes.apple.com/${country}/rss/customerreviews/id=${parsed.appId}/xml`;
-        const xmlRes = await fetch(xmlUrl, { headers: appleHeaders });
+        const fetchStorefrontPages = async (storeCountry: string) => {
+          for (let page = 1; page <= maxPages && reviews.length < cappedLimit; page++) {
+            const xmlUrl = `https://itunes.apple.com/${storeCountry}/rss/customerreviews/page=${page}/id=${parsed.appId}/sortby=mostrecent/xml`;
+            const xmlRes = await fetch(xmlUrl, { headers: appleHeaders });
+            if (!xmlRes.ok) break;
+            const xmlText = await xmlRes.text();
+            const pageReviews = ReviewService.parseAppleXmlReviews(
+              xmlText,
+              parsed.appId,
+              storeCountry,
+              cappedLimit - reviews.length
+            );
+            if (pageReviews.length === 0) break;
+            for (const item of pageReviews) {
+              if (!seenIds.has(item.id)) {
+                seenIds.add(item.id);
+                reviews.push(item);
+              }
+            }
+            if (pageReviews.length < 40) break;
+          }
+        };
 
-        if (xmlRes.ok) {
-          const xmlText = await xmlRes.text();
-          reviews = ReviewService.parseAppleXmlReviews(xmlText, parsed.appId, country, cappedLimit);
-        }
+        // 1. Primary: Fetch paginated Apple XML/Atom customer reviews feed (up to 10 pages / ~500 reviews)
+        await fetchStorefrontPages(country);
 
         // 2. Secondary: If XML had 0 reviews, try the JSON feed format
         if (reviews.length === 0) {
@@ -214,13 +233,7 @@ export class ReviewService {
 
         // 3. Fallback: If regional storefront has 0 reviews, check global US storefront
         if (reviews.length === 0 && country !== 'us') {
-          const usXmlUrl = `https://itunes.apple.com/us/rss/customerreviews/id=${parsed.appId}/xml`;
-          const usXmlRes = await fetch(usXmlUrl, { headers: appleHeaders });
-
-          if (usXmlRes.ok) {
-            const usXmlText = await usXmlRes.text();
-            reviews = ReviewService.parseAppleXmlReviews(usXmlText, parsed.appId, 'us', cappedLimit);
-          }
+          await fetchStorefrontPages('us');
         }
 
         return {

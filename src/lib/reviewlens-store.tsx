@@ -557,7 +557,7 @@ export function ReviewLensProvider({ children }: { children: React.ReactNode }) 
               : s
           ),
           collectionJobs: prev.collectionJobs.map((j) => (j.id === jobId ? completedJob : j)),
-          reviews: [...newReviews, ...prev.reviews],
+          reviews: [...newReviews.filter((r) => !r.isDuplicate), ...prev.reviews],
         }));
 
         return completedJob;
