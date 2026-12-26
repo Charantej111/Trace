@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sun, Moon, ArrowRight } from 'lucide-react';
+import { Sun, Moon, ArrowUpRight } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 import { useReviewLens } from '@/lib/reviewlens-store';
 
 export function Header() {
   const { theme, toggleTheme } = useTheme();
-  const { activeProject } = useReviewLens();
+  const { activeProject, activeReviews, activeAnalysisReport } = useReviewLens();
   const { pathname } = useLocation();
   const [mounted, setMounted] = useState(false);
 
@@ -14,64 +14,84 @@ export function Header() {
     setMounted(true);
   }, []);
 
-  const getPageTitle = () => {
-    if (pathname === '/') return 'Dashboard';
-    if (pathname.startsWith('/projects')) return 'Research Projects';
+  const getPageLabel = () => {
+    if (pathname === '/') return 'Research';
+    if (pathname.startsWith('/projects')) return 'Projects';
     if (pathname.startsWith('/project/overview')) return 'Overview';
     if (pathname.startsWith('/project/sources')) return 'Sources';
     if (pathname.startsWith('/project/discovery')) return 'Discovery';
-    if (pathname.startsWith('/project/jobs')) return 'Collection Jobs';
-    if (pathname.startsWith('/project/imports')) return 'Import Center';
-    if (pathname.startsWith('/project/reviews')) return 'Reviews';
-    if (pathname.startsWith('/project/analysis')) return 'AI Analysis';
-    if (pathname.startsWith('/project/exports')) return 'Exports';
+    if (pathname.startsWith('/project/jobs')) return 'Jobs';
+    if (pathname.startsWith('/project/imports')) return 'Import';
+    if (pathname.startsWith('/project/reviews')) return 'Dataset';
+    if (pathname.startsWith('/project/analysis')) return 'Analysis';
+    if (pathname.startsWith('/project/exports')) return 'Export';
     if (pathname.startsWith('/settings')) return 'Settings';
     if (pathname.startsWith('/auth')) return 'Account';
     return 'Trace';
   };
 
+  const statusText = !activeProject
+    ? null
+    : activeAnalysisReport
+    ? 'Report Ready'
+    : activeReviews.length > 0
+    ? `${activeReviews.length} Records Ready`
+    : 'Ready to Research';
+
   return (
-    <header className="h-16 px-5 md:px-8 flex items-center justify-between border-b border-[#E7E9E1] dark:border-white/8 shrink-0 text-xs select-none">
-      {/* Left Breadcrumb */}
+    <header className="h-16 px-5 md:px-8 flex items-center justify-between shrink-0 text-xs select-none border-b border-white/50 dark:border-white/5">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[#7C8274] dark:text-[#8E9684] font-medium">Trace App</span>
-        <span className="text-[#B5BAA9] dark:text-[#565E4E]">→</span>
-        {pathname.startsWith('/project/') && activeProject && (
+        <Link to="/" className="font-bold text-[15px] text-slate-900 dark:text-white tracking-tight">
+          Trace
+        </Link>
+        <span className="text-slate-400/70">/</span>
+        {activeProject && pathname.startsWith('/project/') && (
           <>
-            <span className="text-[#7C8274] dark:text-[#8E9684] truncate max-w-[160px]">
-              {activeProject.name}
-            </span>
-            <span className="text-[#B5BAA9] dark:text-[#565E4E]">→</span>
+            <Link
+              to="/project/overview"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white truncate max-w-[160px] transition-colors"
+            >
+              {activeProject.businessName}
+            </Link>
+            <span className="text-slate-400/70">/</span>
           </>
         )}
-        <span className="font-semibold text-[#1C2217] dark:text-white truncate">
-          {getPageTitle()}
+        <span className="font-medium text-slate-600 dark:text-slate-300 truncate">
+          {getPageLabel()}
         </span>
       </div>
 
-      {/* Right Controls + Signature Lime CTA */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
+        {statusText && (
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/70 dark:bg-white/10 border border-white/80 dark:border-white/12 backdrop-blur-md text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
+            {statusText}
+          </span>
+        )}
+
         <button
           onClick={toggleTheme}
           title={mounted ? `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode` : 'Toggle theme'}
-          className="p-2 rounded-full text-[#6E7466] hover:text-[#1C2217] dark:text-[#9CA393] dark:hover:text-white hover:bg-[#EAECE5] dark:hover:bg-white/10 transition-colors"
+          className="w-9 h-9 rounded-full bg-white/65 dark:bg-white/10 border border-white/80 dark:border-white/12 backdrop-blur-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/20 transition-all shadow-xs"
         >
           {mounted && theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-[#CBE878]" />
+            <Sun className="w-4 h-4 text-amber-300" />
           ) : (
             <Moon className="w-4 h-4" />
           )}
         </button>
 
-        <Link
-          to={activeProject ? '/project/imports' : '/projects'}
-          className="trace-btn-lime inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 text-xs shadow-xs"
-        >
-          <span>{activeProject ? 'Import your data' : 'Start with a project'}</span>
-          <span className="w-6 h-6 rounded-full bg-white text-[#1C2217] flex items-center justify-center">
-            <ArrowRight className="w-3.5 h-3.5" />
-          </span>
-        </Link>
+        {activeProject ? (
+          <Link to="/project/exports" className="apple-btn-blue inline-flex items-center gap-1.5 px-4 py-2 text-xs">
+            Export
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        ) : (
+          <Link to="/projects" className="trace-btn-teal inline-flex items-center gap-1.5 px-4 py-2 text-xs">
+            Projects
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
       </div>
     </header>
   );

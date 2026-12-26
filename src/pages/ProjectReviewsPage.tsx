@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, Download, X, ExternalLink, Star } from 'lucide-react';
 import { useReviewLens } from '@/lib/reviewlens-store';
 import { ReviewAnalysis, ReviewRecord } from '@/modules/reviewlens/types';
+import { CustomSelect } from '@/components/ui/CustomSelect';
 
 const PAGE_SIZE = 25;
 
@@ -109,23 +110,23 @@ export function ProjectReviewsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            Review Explorer
-            <span className="text-xs font-mono font-normal px-2 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+            Dataset Explorer
+            <span className="text-xs font-mono font-medium px-2.5 py-0.5 rounded-full bg-white/75 dark:bg-white/10 text-slate-600 dark:text-slate-300">
               {filtered.length}
             </span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Search, filter, inspect verbatim review text, and export selected records.
+            Search, filter, inspect verbatim text, and export selected records.
           </p>
         </div>
         <button
           onClick={handleBulkExport}
           disabled={filtered.length === 0}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium disabled:opacity-50"
+          className="apple-btn-blue inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-45"
         >
           <Download className="w-3.5 h-3.5" />
           Export {selectedIds.size > 0 ? `Selected (${selectedIds.size})` : 'Filtered'} CSV
@@ -133,9 +134,9 @@ export function ProjectReviewsPage() {
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-6 gap-2 text-xs">
+      <div className="trace-card p-3.5 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs">
         <div className="md:col-span-2 relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-2.5" />
           <input
             value={search}
             onChange={(e) => {
@@ -143,58 +144,86 @@ export function ProjectReviewsPage() {
               setPage(1);
             }}
             placeholder="Search reviews, titles, authors..."
-            className="w-full pl-8 pr-3 py-2 rounded-md border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]"
+            className="w-full pl-9 pr-3 py-2 rounded-full bg-white/80 dark:bg-white/8 border border-white dark:border-white/12 focus:outline-none"
           />
         </div>
-        <select value={platform} onChange={(e) => { setPlatform(e.target.value); setPage(1); }} className="px-2.5 py-2 rounded-md border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-          <option value="all">All Platforms</option>
-          {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <select value={rating} onChange={(e) => { setRating(e.target.value); setPage(1); }} className="px-2.5 py-2 rounded-md border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-          <option value="all">All Ratings</option>
-          {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} Stars</option>)}
-        </select>
-        <select value={location} onChange={(e) => { setLocation(e.target.value); setPage(1); }} className="px-2.5 py-2 rounded-md border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-          <option value="all">All Locations</option>
-          {locations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-        </select>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-2.5 py-2 rounded-md border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-          <option value="date_desc">Newest First</option>
-          <option value="date_asc">Oldest First</option>
-          <option value="rating_desc">Highest Rating</option>
-          <option value="rating_asc">Lowest Rating</option>
-        </select>
+        <CustomSelect
+          value={platform}
+          onChange={(val) => { setPlatform(val); setPage(1); }}
+          options={[
+            { value: 'all', label: 'All Platforms' },
+            ...platforms.map((p) => ({ value: p, label: p.replace(/_/g, ' ') })),
+          ]}
+          className="w-full"
+        />
+        <CustomSelect
+          value={rating}
+          onChange={(val) => { setRating(val); setPage(1); }}
+          options={[
+            { value: 'all', label: 'All Ratings' },
+            ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} Stars` })),
+          ]}
+          className="w-full"
+        />
+        <CustomSelect
+          value={location}
+          onChange={(val) => { setLocation(val); setPage(1); }}
+          options={[
+            { value: 'all', label: 'All Locations' },
+            ...locations.map((loc) => ({ value: loc, label: loc })),
+          ]}
+          className="w-full"
+        />
+        <CustomSelect
+          value={sortBy}
+          onChange={(val) => setSortBy(val as typeof sortBy)}
+          options={[
+            { value: 'date_desc', label: 'Newest First' },
+            { value: 'date_asc', label: 'Oldest First' },
+            { value: 'rating_desc', label: 'Highest Rating' },
+            { value: 'rating_asc', label: 'Lowest Rating' },
+          ]}
+          className="w-full"
+        />
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
         {languages.length > 0 && (
-          <select value={language} onChange={(e) => setLanguage(e.target.value)} className="px-2 py-1 rounded border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-            <option value="all">All Languages</option>
-            {languages.map((lang) => <option key={lang} value={lang}>{lang}</option>)}
-          </select>
+          <CustomSelect
+            value={language}
+            onChange={(val) => setLanguage(val)}
+            options={[
+              { value: 'all', label: 'All Languages' },
+              ...languages.map((lang) => ({ value: lang, label: lang })),
+            ]}
+          />
         )}
         {analysisMap.size > 0 && (
-          <select value={sentiment} onChange={(e) => setSentiment(e.target.value)} className="px-2 py-1 rounded border border-slate-300 dark:border-white/15 bg-white dark:bg-[#12151B]">
-            <option value="all">All Sentiments</option>
-            <option value="positive">Positive</option>
-            <option value="neutral">Neutral</option>
-            <option value="negative">Negative</option>
-          </select>
+          <CustomSelect
+            value={sentiment}
+            onChange={(val) => setSentiment(val)}
+            options={[
+              { value: 'all', label: 'All Sentiments' },
+              { value: 'positive', label: 'Positive' },
+              { value: 'neutral', label: 'Neutral' },
+              { value: 'negative', label: 'Negative' },
+            ]}
+          />
         )}
-        <label className="inline-flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={hideDuplicates} onChange={(e) => setHideDuplicates(e.target.checked)} />
+        <label className="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-full bg-white/60 dark:bg-white/5 border border-white/80 dark:border-white/10">
+          <input type="checkbox" checked={hideDuplicates} onChange={(e) => setHideDuplicates(e.target.checked)} className="accent-[#0071E3]" />
           Hide flagged duplicates
         </label>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="p-10 rounded-lg border border-dashed border-slate-300 dark:border-white/15 text-center text-xs text-slate-500">
+        <div className="trace-card p-10 text-center text-xs text-slate-500">
           No reviews match your current filters. Collect from a <Link to="/project/sources" className="underline">source</Link> or <Link to="/project/imports" className="underline">import a file</Link>.
         </div>
       ) : (
-        <div className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12151B] overflow-x-auto">
+        <div className="trace-card overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-left text-slate-500">
+            <thead className="border-b border-slate-200/60 dark:border-white/10 text-left text-slate-500">
               <tr>
                 <th className="px-3 py-2.5 w-8">
                   <input type="checkbox" checked={pageRows.length > 0 && pageRows.every((r) => selectedIds.has(r.id))} onChange={toggleAllVisible} />

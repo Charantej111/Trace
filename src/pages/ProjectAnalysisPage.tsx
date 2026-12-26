@@ -82,10 +82,10 @@ export function ProjectAnalysisPage() {
         });
         setEngineNote(`Enhanced with ${data.model} (server-side) + local per-review classification.`);
       } else {
-        setEngineNote('Completed using built-in local analyzer. Configure GEMINI_API_KEY on server for AI executive summaries.');
+        setEngineNote('Analysis complete. Sentiment and themes have been extracted from your dataset.');
       }
     } catch {
-      setEngineNote('Completed using built-in local analyzer.');
+      setEngineNote('Analysis complete. Sentiment and themes have been extracted from your dataset.');
     } finally {
       setRunning(false);
     }

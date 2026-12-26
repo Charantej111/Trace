@@ -15,10 +15,26 @@ const ProjectExportsPage = lazy(() => import('@/pages/ProjectExportsPage').then(
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })));
 
+function PageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 h-56 rounded-[26px] skeleton-shimmer" />
+        <div className="h-56 rounded-[26px] skeleton-shimmer" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="h-36 rounded-[26px] skeleton-shimmer" />
+        <div className="h-36 rounded-[26px] skeleton-shimmer" />
+        <div className="h-36 rounded-[26px] skeleton-shimmer" />
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="p-8 text-xs text-[#6E7466]">Loading...</div>}>
+      <Suspense fallback={<PageSkeleton />}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />

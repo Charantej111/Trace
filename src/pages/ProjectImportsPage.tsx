@@ -146,7 +146,7 @@ export function ProjectImportsPage() {
         })}
       </div>
 
-      <div className="p-6 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12151B] space-y-4">
+      <div className="trace-card p-6 space-y-4">
         {validationError && (
           <div className="p-3 rounded-md border border-rose-200 bg-rose-50 text-rose-700 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -351,7 +351,7 @@ export function ProjectImportsPage() {
       </div>
 
       {/* Import history */}
-      <section className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12151B] overflow-hidden">
+      <section className="trace-card overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10">
           <h2 className="text-xs font-semibold text-slate-900 dark:text-white">Import History</h2>
         </div>

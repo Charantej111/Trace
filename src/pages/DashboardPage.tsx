@@ -1,362 +1,531 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowUpRight,
+  Check,
+  Loader2,
+  Plus,
+  X,
+  Globe,
   Star,
-  ArrowRight,
-  Compass,
-  Upload,
-  CheckCircle2,
-  AlertCircle,
   Download,
-  Sparkles,
-  BarChart3,
-  Home,
+  Search,
 } from 'lucide-react';
 import { useReviewLens } from '@/lib/reviewlens-store';
-import { useAuth } from '@/lib/auth-context';
+
+type LiveStep = 0 | 1 | 2 | 3 | 4 | 5;
+
+const RESEARCH_STEPS = [
+  { step: 1, title: 'Resolve subject', detail: 'Identifying product type, official site, and aliases' },
+  { step: 2, title: 'Plan queries', detail: 'Generating targeted searches for this category' },
+  { step: 3, title: 'Discover sources', detail: 'Searching Firecrawl, Exa, Tavily, and app stores' },
+  { step: 4, title: 'Collect & clean', detail: 'Extracting feedback, redacting PII, removing duplicates' },
+  { step: 5, title: 'Dataset ready', detail: 'All records verified, attributed, and ready for analysis' },
+];
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const {
     projects,
-    sources,
     reviews,
-    collectionJobs,
-    exports: exportRecords,
+    sources,
     activeProject,
+    activeReviews,
+    activeSources,
+    activeAnalysisReport,
+    activeLastRun,
+    createProject,
+    addSourcesFromUrls,
     setActiveProjectId,
+    runAutoResearchForProject,
   } = useReviewLens();
 
-  const [activeTab, setActiveTab] = useState<'welcome' | 'activity' | 'projects'>('welcome');
-  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [query, setQuery] = useState('');
+  const [website, setWebsite] = useState('');
+  const [extraLinks, setExtraLinks] = useState<string[]>(['']);
+  const [showExtras, setShowExtras] = useState(false);
 
-  const platforms = useMemo(
-    () => Array.from(new Set(reviews.map((r) => r.platform))).sort(),
-    [reviews]
-  );
+  const [running, setRunning] = useState(false);
+  const [liveStep, setLiveStep] = useState<LiveStep>(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [lastSummary, setLastSummary] = useState<{
+    subject: string;
+    added: number;
+    duplicates: number;
+  } | null>(null);
 
-  const filteredReviews = useMemo(
-    () => (platformFilter === 'all' ? reviews : reviews.filter((r) => r.platform === platformFilter)),
-    [reviews, platformFilter]
-  );
-
-  const ratedReviews = useMemo(
-    () => filteredReviews.filter((r) => typeof r.rating === 'number'),
-    [filteredReviews]
-  );
+  useEffect(() => {
+    if (!running) return;
+    const started = Date.now();
+    const interval = setInterval(() => {
+      setElapsedSec((Date.now() - started) / 1000);
+    }, 100);
+    return () => clearInterval(interval);
+  }, [running]);
 
   const avgRating = useMemo(() => {
-    if (ratedReviews.length === 0) return null;
-    const sum = ratedReviews.reduce((acc, r) => acc + (r.rating || 0), 0);
-    return (sum / ratedReviews.length).toFixed(2);
-  }, [ratedReviews]);
+    const rated = activeReviews.filter((r) => typeof r.rating === 'number');
+    if (rated.length === 0) return null;
+    return (rated.reduce((s, r) => s + (r.rating || 0), 0) / rated.length).toFixed(2);
+  }, [activeReviews]);
 
   const uniqueRate = useMemo(() => {
-    if (filteredReviews.length === 0) return null;
-    const uniqueCount = filteredReviews.filter((r) => !r.isDuplicate).length;
-    return Math.round((uniqueCount / filteredReviews.length) * 100);
-  }, [filteredReviews]);
+    if (activeReviews.length === 0) return 0;
+    const unique = activeReviews.filter((r) => !r.isDuplicate).length;
+    return Math.round((unique / activeReviews.length) * 100);
+  }, [activeReviews]);
 
-  const completedJobs = collectionJobs
-    .filter((j) => j.status === 'completed' || j.status === 'partial')
-    .slice(0, 5);
-  const failedJobs = collectionJobs.filter((j) => j.status === 'failed').slice(0, 5);
-  const recentExports = exportRecords.slice(0, 5);
-  const recentProjects = projects.filter((p) => !p.archivedAt).slice(0, 6);
+  const handleStartResearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const subject = query.trim();
+    if (!subject) return;
 
-  const displayName =
-    user?.user_metadata?.full_name ||
-    (user?.email ? user.email.split('@')[0] : null);
+    setRunning(true);
+    setElapsedSec(0);
+    setError(null);
+    setLastSummary(null);
+    setLiveStep(1);
+
+    const t1 = setTimeout(() => setLiveStep(2), 650);
+    const t2 = setTimeout(() => setLiveStep(3), 1400);
+    const t3 = setTimeout(() => setLiveStep(4), 3200);
+
+    try {
+      const project = createProject({
+        name: subject,
+        businessName: subject,
+        website: website.trim() || undefined,
+      });
+
+      const validExtras = extraLinks.map((l) => l.trim()).filter(Boolean);
+      if (validExtras.length > 0) {
+        addSourcesFromUrls(project.id, validExtras);
+      }
+
+      const res = await runAutoResearchForProject(project.id, subject, {
+        limitPerSource: 50,
+        country: 'us',
+      });
+
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      setLiveStep(5);
+      setLastSummary({
+        subject,
+        added: res.addedCount,
+        duplicates: res.duplicateCount,
+      });
+      setQuery('');
+      setWebsite('');
+      setExtraLinks(['']);
+      setShowExtras(false);
+    } catch (err: unknown) {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      setLiveStep(0);
+      setError((err as Error).message || 'Research run failed.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const nextAction = useMemo(() => {
+    if (!activeProject || activeReviews.length === 0) {
+      return {
+        status: 'Step 1 of 3',
+        title: 'Start your research',
+        description: 'Enter any product, app, or company name. Trace discovers sources and builds a clean dataset automatically.',
+        label: 'Manage Projects',
+        href: '/projects',
+        pct: 18,
+      };
+    }
+    if (!activeAnalysisReport) {
+      return {
+        status: 'Step 2 of 3',
+        title: 'Run AI Analysis',
+        description: `${activeReviews.length} clean records ready for ${activeProject.businessName}. Synthesize complaints, praises, and themes next.`,
+        label: 'Analyze Dataset',
+        href: '/project/analysis',
+        pct: 66,
+      };
+    }
+    return {
+      status: 'Step 3 of 3 · Done',
+      title: 'Explore & export report',
+      description: `Your evidence-backed report for ${activeProject.businessName} is ready to download.`,
+      label: 'Open Exports',
+      href: '/project/exports',
+      pct: 100,
+    };
+  }, [activeProject, activeReviews.length, activeAnalysisReport]);
+
+  const recentProjects = projects.filter((p) => !p.archivedAt).slice(0, 5);
 
   return (
     <div className="space-y-6">
-      {/* Top Underline Tab Strip (High5 structure) */}
-      <div className="flex items-center gap-6 border-b border-[#E5E7DF] dark:border-white/10 text-xs">
-        <button
-          onClick={() => setActiveTab('welcome')}
-          className={`inline-flex items-center gap-2 pb-3 border-b-2 transition-colors ${
-            activeTab === 'welcome'
-              ? 'border-[#2C3422] dark:border-[#CBE878] text-[#1C2217] dark:text-white font-semibold'
-              : 'border-transparent text-[#7C8274] hover:text-[#1C2217] dark:hover:text-white'
-          }`}
-        >
-          <Home className="w-3.5 h-3.5" />
-          Welcome
-        </button>
-        <button
-          onClick={() => setActiveTab('activity')}
-          className={`inline-flex items-center gap-2 pb-3 border-b-2 transition-colors ${
-            activeTab === 'activity'
-              ? 'border-[#2C3422] dark:border-[#CBE878] text-[#1C2217] dark:text-white font-semibold'
-              : 'border-transparent text-[#7C8274] hover:text-[#1C2217] dark:hover:text-white'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          Jobs & Exports
-        </button>
-        <button
-          onClick={() => setActiveTab('projects')}
-          className={`inline-flex items-center gap-2 pb-3 border-b-2 transition-colors ${
-            activeTab === 'projects'
-              ? 'border-[#2C3422] dark:border-[#CBE878] text-[#1C2217] dark:text-white font-semibold'
-              : 'border-transparent text-[#7C8274] hover:text-[#1C2217] dark:hover:text-white'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          Projects ({projects.length})
-        </button>
-      </div>
-
-      {activeTab === 'welcome' && (
-        <>
-          {/* Hero Row: Dark Olive Welcome Card + Average Rating Card */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="lg:col-span-2 trace-card-olive p-7 md:p-9 flex flex-col justify-between min-h-[200px] relative overflow-hidden">
-              <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-[#CBE878]/10 blur-3xl pointer-events-none" />
-              <div className="relative z-10 space-y-2 max-w-lg">
-                <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white leading-tight">
-                  {displayName ? `Hello, ${displayName}!` : 'Welcome to Trace!'}
-                  <br />
-                  Nice to see you here.
-                </h1>
-                <p className="text-xs text-[#D8DEC9] leading-relaxed">
-                  Collect customer reviews from authorized sources, import existing datasets, remove duplicates, and export clean research files.
-                </p>
-              </div>
-              <div className="relative z-10 flex flex-wrap items-center gap-2.5 pt-5">
-                <Link
-                  to="/projects"
-                  className="trace-btn-lime inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  {activeProject ? 'Manage Projects' : 'Create Research Project'}
-                </Link>
-                {activeProject && (
-                  <Link
-                    to="/project/imports"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Import CSV / XLSX / JSON
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* Right Active Project / Overall Rating Card */}
-            <div className="trace-card overflow-hidden flex flex-col justify-between min-h-[200px]">
-              <div className="bg-gradient-to-br from-[#6B5440] to-[#3B3026] px-5 py-4 text-white">
-                <div className="text-[11px] text-white/75 uppercase tracking-wider">
-                  {activeProject ? 'Active Project' : 'Workspace Summary'}
-                </div>
-                <div className="text-sm font-semibold truncate mt-0.5">
-                  {activeProject ? activeProject.businessName : 'No Project Selected'}
-                </div>
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-center gap-2">
-                <div className="flex items-baseline justify-between">
-                  <div className="text-3xl font-semibold text-[#1C2217] dark:text-white font-mono-numbers">
-                    {avgRating ? `${avgRating} Ø` : '— Ø'}
-                  </div>
-                  <span className="text-[11px] text-[#7C8274]">Overall Period</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-[#6E7466] dark:text-slate-400">
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star
-                        key={n}
-                        className={`w-3.5 h-3.5 ${
-                          avgRating && n <= Math.round(Number(avgRating))
-                            ? 'text-[#CBE878] fill-[#CBE878]'
-                            : 'text-[#DFE2D8] dark:text-white/15'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="font-mono">({filteredReviews.length} Reviews)</span>
-                </div>
-              </div>
-            </div>
+      {/* Top Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Main Search Glass Card */}
+        <div className="lg:col-span-2 trace-card p-7 md:p-9 flex flex-col justify-between gap-6">
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0071E3] dark:text-sky-400">
+              Trace Research
+            </span>
+            <h1 className="text-3xl md:text-[34px] font-semibold text-slate-900 dark:text-white leading-[1.12]">
+              What would you like to research?
+            </h1>
+            <p className="text-[13px] text-slate-600 dark:text-slate-400 max-w-lg leading-relaxed">
+              Enter a product or company name, add optional websites or links, and let Trace collect and clean customer feedback for you.
+            </p>
           </div>
 
-          {/* Platform Filter Pills */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xs font-medium text-[#5C6355] dark:text-[#A4AB9B]">
-                Dataset snapshot across collected sources
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+          <form onSubmit={handleStartResearch} className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-full bg-white/85 dark:bg-white/8 border border-white dark:border-white/14 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.16)] backdrop-blur-xl focus-within:ring-2 focus-within:ring-[#0071E3]/25 transition-all">
+              <div className="flex items-center gap-2.5 flex-1 pl-4">
+                <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  disabled={running}
+                  placeholder="Notion, Duolingo, JioFinance, Be Relax Spa..."
+                  className="w-full bg-transparent py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
               <button
-                onClick={() => setPlatformFilter('all')}
-                className={`px-4 py-1.5 text-xs font-medium ${
-                  platformFilter === 'all' ? 'trace-pill-active' : 'trace-pill'
-                }`}
+                type="submit"
+                disabled={running || !query.trim()}
+                className="apple-btn-blue inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs shrink-0 disabled:opacity-45 active:scale-[0.98]"
               >
-                All Platforms
+                {running && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {running ? 'Researching...' : 'Start Research'}
+                {!running && <ArrowUpRight className="w-3.5 h-3.5" />}
               </button>
-              {platforms.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPlatformFilter(p)}
-                  className={`px-4 py-1.5 text-xs font-medium capitalize ${
-                    platformFilter === p ? 'trace-pill-active' : 'trace-pill'
-                  }`}
-                >
-                  {p.replace(/_/g, ' ')}
-                </button>
-              ))}
             </div>
-          </div>
 
-          {/* 3-Column Metric Row (High5 hexagon/lime/olive aesthetic, real counts only) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="trace-card p-6 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-[#7C8274]">Total Sources</div>
-                <div className="text-xs font-medium text-[#1C2217] dark:text-white mt-1">
-                  {projects.length} project(s) tracked
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+              <button
+                type="button"
+                onClick={() => setShowExtras((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                {showExtras ? 'Hide optional websites & links' : 'Add optional website & source links'}
+              </button>
+              <span className="text-[11px] text-slate-400">
+                Firecrawl · Exa · Tavily · App Stores · Reddit
+              </span>
+            </div>
+
+            {/* Smooth Optional Website & Extra Source Links Tray */}
+            {showExtras && (
+              <div className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-white/85 dark:border-white/10 space-y-3 trace-page-enter">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    Official Website (optional)
+                  </span>
+                  <input
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    placeholder="https://example.com"
+                    className="w-full px-3.5 py-2 rounded-xl bg-white/90 dark:bg-white/8 border border-slate-200/70 dark:border-white/12 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25"
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      Other Source Links (optional)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExtraLinks((prev) => [...prev, ''])}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0071E3] hover:underline"
+                    >
+                      <Plus className="w-3 h-3" /> Add link
+                    </button>
+                  </div>
+                  {extraLinks.map((link, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        value={link}
+                        onChange={(e) =>
+                          setExtraLinks((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                        }
+                        placeholder={
+                          idx === 0
+                            ? 'Play Store, App Store, Trustpilot, or review URL...'
+                            : 'https://...'
+                        }
+                        className="flex-1 px-3.5 py-2 rounded-xl bg-white/90 dark:bg-white/8 border border-slate-200/70 dark:border-white/12 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25"
+                      />
+                      {extraLinks.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setExtraLinks((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-2 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
-              <div className="w-16 h-16 rounded-2xl bg-[#38412C] text-white flex items-center justify-center text-xl font-bold font-mono-numbers">
-                {sources.length}
+            )}
+          </form>
+
+          {/* Crafted Vertical Live Research Progress Timeline */}
+          {(running || liveStep > 0) && (
+            <div className="pt-4 border-t border-slate-200/60 dark:border-white/10 space-y-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {running ? 'Live Research Progress' : 'Research Pipeline Complete'}
+                </span>
+                <span className="font-mono text-slate-500">
+                  {running ? `${elapsedSec.toFixed(1)}s` : activeLastRun ? `${(activeLastRun.durationMs / 1000).toFixed(1)}s` : 'Done'}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {RESEARCH_STEPS.map((s) => {
+                  const done = liveStep > s.step || liveStep === 5;
+                  const active = running && liveStep === s.step;
+                  return (
+                    <div key={s.step} className="flex items-start gap-3 text-xs">
+                      <div
+                        className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                          done
+                            ? 'bg-emerald-500 text-white shadow-xs'
+                            : active
+                            ? 'bg-[#0071E3] text-white shadow-[0_0_12px_rgba(0,113,227,0.45)]'
+                            : 'bg-slate-200/70 dark:bg-white/10 text-slate-400'
+                        }`}
+                      >
+                        {done ? (
+                          <Check className="w-3 h-3" strokeWidth={2.5} />
+                        ) : active ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div
+                          className={`font-medium leading-tight ${
+                            done || active ? 'text-slate-900 dark:text-white' : 'text-slate-400'
+                          }`}
+                        >
+                          {s.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {s.detail}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
+          )}
 
-            <div className="trace-card p-6 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-[#7C8274]">Collected Reviews</div>
-                <div className="text-xs font-medium text-[#1C2217] dark:text-white mt-1">
-                  {avgRating ? `${avgRating} avg rating` : 'No ratings yet'}
-                </div>
-              </div>
-              <div className="w-16 h-16 rounded-2xl bg-[#DCEB8F] text-[#222B1A] flex items-center justify-center text-xl font-bold font-mono-numbers">
-                {filteredReviews.length}
-              </div>
+          {error && (
+            <div className="px-4 py-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs">
+              {error}
             </div>
+          )}
 
-            <div className="trace-card-olive p-6 flex flex-col justify-between gap-3">
-              <div className="text-xs font-medium text-[#E4EAD6]">Clean Unique Records</div>
-              <div className="flex items-end justify-between gap-2">
-                <div className="text-3xl font-semibold font-mono-numbers text-white">
-                  {uniqueRate !== null ? `${uniqueRate}%` : '—'}
-                </div>
-                <Link
-                  to={activeProject ? '/project/reviews' : '/projects'}
-                  className="px-3 py-1 rounded-full bg-white text-[#1C2217] text-[11px] font-semibold hover:bg-[#F3F4EE] transition-colors"
-                >
-                  {activeProject ? 'Explore' : 'Get Started'}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {activeTab === 'activity' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <section className="trace-card p-5 space-y-3">
-            <h2 className="text-xs font-semibold text-[#1C2217] dark:text-white flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Completed Jobs
-            </h2>
-            {completedJobs.length === 0 ? (
-              <p className="text-xs text-[#7C8274]">No completed collection jobs yet.</p>
-            ) : (
-              <div className="divide-y divide-[#ECEEE7] dark:divide-white/5">
-                {completedJobs.map((job) => (
-                  <div key={job.id} className="py-2.5 text-xs flex justify-between gap-2">
-                    <span className="truncate font-medium">{job.sourceLabel || job.platform}</span>
-                    <span className="font-mono text-[#7C8274] shrink-0">{job.recordsRetrieved}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="trace-card p-5 space-y-3">
-            <h2 className="text-xs font-semibold text-[#1C2217] dark:text-white flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4 text-rose-600" />
-              Failed Jobs
-            </h2>
-            {failedJobs.length === 0 ? (
-              <p className="text-xs text-[#7C8274]">No failed jobs.</p>
-            ) : (
-              <div className="divide-y divide-[#ECEEE7] dark:divide-white/5">
-                {failedJobs.map((job) => (
-                  <div key={job.id} className="py-2.5 text-xs space-y-0.5">
-                    <div className="font-medium truncate">{job.sourceLabel || job.platform}</div>
-                    <div className="text-[11px] text-[#7C8274]">{String(job.errorDetails?.message || 'Error')}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="trace-card p-5 space-y-3">
-            <h2 className="text-xs font-semibold text-[#1C2217] dark:text-white flex items-center gap-1.5">
-              <Download className="w-4 h-4 text-[#5C6355]" />
-              Recent Exports
-            </h2>
-            {recentExports.length === 0 ? (
-              <p className="text-xs text-[#7C8274]">No exports generated yet.</p>
-            ) : (
-              <div className="divide-y divide-[#ECEEE7] dark:divide-white/5">
-                {recentExports.map((exp) => (
-                  <div key={exp.id} className="py-2.5 text-xs flex justify-between gap-2">
-                    <span className="truncate font-medium">{exp.fileName}</span>
-                    <span className="font-mono text-[#7C8274] shrink-0 uppercase">{exp.format}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {activeTab === 'projects' && (
-        <div className="trace-card overflow-hidden">
-          {recentProjects.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#7C8274] space-y-3">
-              <p>No research projects yet.</p>
-              <Link to="/projects" className="trace-btn-lime inline-flex items-center gap-1.5 px-4 py-2 text-xs">
-                Create Research Project
+          {lastSummary && !running && (
+            <div className="px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-300">
+              <span>
+                Finished <strong>{lastSummary.subject}</strong> —{' '}
+                <strong>{lastSummary.added}</strong> clean records saved ({lastSummary.duplicates} duplicates removed).
+              </span>
+              <Link to="/project/analysis" className="font-semibold underline inline-flex items-center gap-1">
+                Next: Run Analysis <ArrowUpRight className="w-3 h-3" />
               </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-[#ECEEE7] dark:divide-white/5">
-              {recentProjects.map((project) => {
-                const count = reviews.filter((r) => r.projectId === project.id).length;
-                return (
-                  <button
-                    key={project.id}
-                    onClick={() => {
-                      setActiveProjectId(project.id);
-                      navigate('/project/overview');
-                    }}
-                    className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-[#F7F8F3] dark:hover:bg-white/5 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#1C2217] dark:text-white truncate">
-                        {project.name}
-                      </div>
-                      <div className="text-xs text-[#7C8274] truncate">
-                        {project.businessName}
-                        {project.geography ? ` · ${project.geography}` : ''}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs font-mono text-[#5C6355] shrink-0">
-                      <span>{count} reviews</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </div>
-                  </button>
-                );
-              })}
             </div>
           )}
         </div>
-      )}
+
+        {/* Right Aurora Obsidian "What's Done / What's Next" Card */}
+        <div className="trace-card-teal p-7 md:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] font-medium text-slate-200">
+              {nextAction.status}
+            </span>
+            <h2 className="text-xl font-semibold text-white leading-snug">
+              {nextAction.title}
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {nextAction.description}
+            </p>
+          </div>
+
+          <div className="space-y-3.5">
+            <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-700"
+                style={{ width: `${nextAction.pct}%` }}
+              />
+            </div>
+            <Link
+              to={nextAction.href}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98] text-xs font-semibold shadow-sm transition-all"
+            >
+              {nextAction.label}
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Metric Bento Row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="trace-card-lime p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-200">
+            <span>{activeProject ? 'Collected Records' : 'All Records'}</span>
+            {avgRating && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/75 dark:bg-white/15 text-[11px] font-mono font-semibold text-slate-900 dark:text-white">
+                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                {avgRating}
+              </span>
+            )}
+          </div>
+          <div className="text-4xl font-semibold tracking-tight font-mono-numbers">
+            {activeProject ? activeReviews.length : reviews.length}
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-300">
+            {activeProject ? activeProject.businessName : `${projects.length} project(s) total`}
+          </div>
+        </div>
+
+        <div className="trace-card p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Clean Unique Rate</span>
+            <span className="font-mono font-semibold text-slate-900 dark:text-white">
+              {activeReviews.length > 0 ? `${uniqueRate}%` : '—'}
+            </span>
+          </div>
+          <div className="text-4xl font-semibold tracking-tight font-mono-numbers text-slate-900 dark:text-white">
+            {activeProject ? activeSources.length : sources.length}
+            <span className="text-sm font-normal text-slate-400 ml-2">sources</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#0071E3] to-emerald-500 transition-all duration-500"
+              style={{ width: `${activeReviews.length > 0 ? uniqueRate : 0}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="trace-card p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Last Run</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/75 dark:bg-white/10 border border-slate-200/60 dark:border-white/10 text-[10px] font-medium text-slate-700 dark:text-slate-200">
+              {activeLastRun ? activeLastRun.entityType.replace(/_/g, ' ') : 'Idle'}
+            </span>
+          </div>
+          {activeLastRun ? (
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Provider</span>
+                <span className="font-mono font-medium capitalize text-slate-900 dark:text-white">
+                  {activeLastRun.searchProvider}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Queries / Pages</span>
+                <span className="font-mono text-slate-900 dark:text-white">
+                  {activeLastRun.searchQueriesExecuted} / {activeLastRun.pagesExtracted}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Duplicates skipped</span>
+                <span className="font-mono text-slate-900 dark:text-white">
+                  {activeLastRun.duplicatesRemoved}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Duration</span>
+                <span className="font-mono text-slate-900 dark:text-white">
+                  {(activeLastRun.durationMs / 1000).toFixed(1)}s
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Run a search above to see provider usage, extraction stats, and speed.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Recent Research Glass List */}
+      <section className="trace-card p-6 md:p-7 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Recent Research
+          </h2>
+          <Link to="/projects" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors">
+            View all
+          </Link>
+        </div>
+
+        {recentProjects.length === 0 ? (
+          <p className="text-xs text-slate-400 py-5 text-center">
+            No projects yet. Type a product or company name above to start.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-200/55 dark:divide-white/8">
+            {recentProjects.map((project) => {
+              const count = reviews.filter((r) => r.projectId === project.id).length;
+              return (
+                <button
+                  key={project.id}
+                  onClick={() => {
+                    setActiveProjectId(project.id);
+                    navigate('/project/reviews');
+                  }}
+                  className="w-full py-3.5 flex items-center justify-between text-left group hover:opacity-85 transition-opacity"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-white/80 dark:bg-white/10 border border-white/90 dark:border-white/10 flex items-center justify-center text-xs font-bold text-slate-800 dark:text-white shadow-xs shrink-0">
+                      {project.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {project.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {count} records · {project.createdAt.slice(0, 10)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeProject?.id === project.id && (
+                      <Link
+                        to="/project/exports"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Export dataset"
+                        className="w-8 h-8 rounded-full bg-white/70 dark:bg-white/10 border border-white/80 dark:border-white/12 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                    <span className="w-8 h-8 rounded-full bg-white/70 dark:bg-white/10 border border-white/80 dark:border-white/12 flex items-center justify-center text-slate-900 dark:text-white group-hover:bg-slate-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-900 transition-colors">
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

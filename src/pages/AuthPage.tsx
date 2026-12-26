@@ -19,9 +19,7 @@ export function AuthPage() {
         <div className="p-6 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12151B] space-y-3 text-xs">
           <h1 className="text-base font-semibold text-slate-900 dark:text-white">Local Workspace Mode</h1>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-            Supabase authentication is not configured in this environment. Set{' '}
-            <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to enable account sign-in and cloud sync.
+            Account sign-in is not enabled in this workspace. You can continue using Trace locally right away.
           </p>
           <button
             onClick={() => navigate('/')}
