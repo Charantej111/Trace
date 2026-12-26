@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink, Plus, Upload } from 'lucide-react';
 import { useReviewLens } from '@/lib/reviewlens-store';
 
 export function ProjectOverviewPage() {
@@ -49,10 +49,8 @@ export function ProjectOverviewPage() {
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
             {activeProject.name}
           </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-[#6E7466] dark:text-[#A4AB9B]">
             {activeProject.businessName}
-            {activeProject.industry ? ` · ${activeProject.industry}` : ''}
-            {activeProject.geography ? ` · ${activeProject.geography}` : ''}
           </p>
           {activeProject.website && (
             <a
@@ -66,12 +64,28 @@ export function ProjectOverviewPage() {
             </a>
           )}
         </div>
-        <Link
-          to="/project/exports"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shrink-0"
-        >
-          Export Dataset
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to="/project/sources"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#D8DBD1] dark:border-white/15 text-[#1C2217] dark:text-white text-xs font-medium hover:bg-[#EFF0EA] dark:hover:bg-white/10"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Source Links
+          </Link>
+          <Link
+            to="/project/imports"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#D8DBD1] dark:border-white/15 text-[#1C2217] dark:text-white text-xs font-medium hover:bg-[#EFF0EA] dark:hover:bg-white/10"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Import File
+          </Link>
+          <Link
+            to="/project/exports"
+            className="trace-btn-lime inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+          >
+            Export Dataset
+          </Link>
+        </div>
       </div>
 
       {(activeProject.description || activeProject.researchObjective) && (

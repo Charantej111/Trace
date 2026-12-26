@@ -21,7 +21,7 @@ export function Sidebar() {
   const { pathname } = useLocation();
   const { activeProject, activeSources, activeReviews, activeDiscoveryResults, activeCollectionJobs } =
     useReviewLens();
-  const { user, isConfigured } = useAuth();
+  const { user } = useAuth();
 
   const pendingDiscoveryCount = activeDiscoveryResults.filter((d) => d.status === 'discovered').length;
   const failedJobsCount = activeCollectionJobs.filter((j) => j.status === 'failed').length;
@@ -81,11 +81,7 @@ export function Sidebar() {
       label: 'Resources',
       items: [
         { name: 'Settings', href: '/settings', icon: Settings },
-        {
-          name: user ? 'Account' : isConfigured ? 'Sign in' : 'Workspace',
-          href: '/auth',
-          icon: UserCircle2,
-        },
+        ...(user ? [{ name: 'Account', href: '/auth', icon: UserCircle2 }] : []),
       ],
     },
   ];
